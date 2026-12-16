@@ -1,0 +1,40 @@
+package com.cuotiben.app.data
+
+/**
+ * 错题仓库接口：并行开发时冻结的数据接口，UI 层只依赖本接口。
+ */
+interface QuestionRepository {
+
+    suspend fun insert(q: Question): Long
+
+    suspend fun getDueQuestions(today: Long): List<Question>
+
+    /** 按自评更新复习计划并写入复习记录，返回更新后的错题 */
+    suspend fun updateReview(q: Question, rating: Int): Question
+
+    suspend fun getAll(): List<Question>
+
+    suspend fun getById(id: Long): Question?
+
+    suspend fun delete(q: Question)
+
+    /** 组合查询：关键词 / 科目 / 知识点，空值表示不过滤 */
+    suspend fun query(keyword: String = "", subject: String? = null, knowledgePoint: String? = null): List<Question>
+
+    suspend fun totalCount(): Int
+
+    suspend fun dueCount(today: Long): Int
+
+    suspend fun masteredCount(): Int
+
+    suspend fun distinctKnowledgePoints(): List<String>
+
+    suspend fun reviewLogsSince(since: Long): List<ReviewLog>
+
+    suspend fun allSubjects(): List<Subject>
+
+    /** 返回 false 表示科目已存在 */
+    suspend fun addSubject(name: String): Boolean
+
+    suspend fun removeSubject(s: Subject)
+}

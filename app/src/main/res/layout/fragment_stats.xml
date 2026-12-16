@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ScrollView
+        android:id="@+id/content"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="@dimen/dimen_spacing_normal">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/stats_mastery"
+                android:textColor="@color/color_text_primary"
+                android:textSize="@dimen/dimen_text_title"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tv_mastery_count"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/dimen_spacing_small"
+                android:text="0/0"
+                android:textColor="@color/color_text_secondary"
+                android:textSize="@dimen/dimen_text_body" />
+
+            <ProgressBar
+                android:id="@+id/progress_mastery"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/dimen_spacing_small"
+                android:max="100" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/dimen_spacing_large"
+                android:text="@string/stats_kp_distribution"
+                android:textColor="@color/color_text_primary"
+                android:textSize="@dimen/dimen_text_title"
+                android:textStyle="bold" />
+
+            <com.github.mikephil.charting.charts.PieChart
+                android:id="@+id/chart_pie"
+                android:layout_width="match_parent"
+                android:layout_height="260dp"
+                android:layout_marginTop="@dimen/dimen_spacing_small" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/dimen_spacing_large"
+                android:text="@string/stats_review_volume"
+                android:textColor="@color/color_text_primary"
+                android:textSize="@dimen/dimen_text_title"
+                android:textStyle="bold" />
+
+            <com.github.mikephil.charting.charts.BarChart
+                android:id="@+id/chart_bar"
+                android:layout_width="match_parent"
+                android:layout_height="260dp"
+                android:layout_marginTop="@dimen/dimen_spacing_small" />
+        </LinearLayout>
+    </ScrollView>
+
+    <TextView
+        android:id="@+id/tv_empty"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:text="@string/stats_empty"
+        android:textColor="@color/color_text_secondary"
+        android:textSize="@dimen/dimen_text_body"
+        android:visibility="gone" />
+</FrameLayout>

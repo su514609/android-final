@@ -1,0 +1,167 @@
+package com.cuotiben.app.ui.settings
+
+import android.Manifest
+import android.app.TimePickerDialog
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.text.InputType
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
+import com.cuotiben.app.App
+import com.cuotiben.app.R
+import com.cuotiben.app.databinding.FragmentSettingsBinding
+import com.cuotiben.app.review.ReminderScheduler
+import com.cuotiben.app.ui.SubjectAdapter
+import java.util.Locale
+import kotlinx.coroutines.launch
+
+/** 设置页：API Key、每日提醒时间、科目管理 */
+class SettingsFragment : Fragment() {
+
+    private var _binding: FragmentSettingsBinding? = null
+    private val binding get() = _binding!!
+
+    private lateinit var subjectAdapter: SubjectAdapter
+
+    private val notificationPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        _binding = FragmentSettingsBinding.inflate(inflater, container, false)
+        return binding.root
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        val app = requireActivity().application as App
+        val settings = app.settingsRepository
+
+        binding.etApiKey.setText(settings.apiKey)
+        binding.btnSaveKey.setOnClickListener {
+            settings.apiKey = binding.etApiKey.text?.toString()?.trim().orEmpty()
+            Toast.makeText(requireContext(), R.string.settings_key_saved, Toast.LENGTH_SHORT).show()
+        }
+
+        binding.switchReminder.isChecked = settings.reminderEnabled
+        binding.switchReminder.setOnCheckedChangeListener { _, checked ->
+            settings.reminderEnabled = checked
+            if (checked) {
+                requestNotificationPermissionIfNeeded()
+                ReminderScheduler.schedule(requireContext(), settings, replace = true)
+            } else {
+                ReminderScheduler.cancel(requireContext())
+                Toast.makeText(requireContext(), R.string.settings_reminder_canceled, Toast.LENGTH_SHORT).show()
+            }
+        }
+        updateReminderTimeText(settings.reminderHour, settings.reminderMinute)
+        binding.btnSetTime.setOnClickListener {
+            TimePickerDialog(
+                requireContext(),
+                { _, hour, minute ->
+                    settings.reminderHour = hour
+                    settings.reminderMinute = minute
+                    updateReminderTimeText(hour, minute)
+                    if (settings.reminderEnabled) {
+                        ReminderScheduler.schedule(requireContext(), settings, replace = true)
+                    }
+                    Toast.makeText(requireContext(), R.string.settings_reminder_saved, Toast.LENGTH_SHORT).show()
+                },
+                settings.reminderHour,
+                settings.reminderMinute,
+                true
+            ).show()
+        }
+
+        subjectAdapter = SubjectAdapter(onDelete = { subject ->
+            AlertDialog.Builder(requireContext())
+                .setTitle(R.string.delete)
+                .setMessage(R.string.settings_subject_delete_confirm)
+                .setPositiveButton(R.string.delete) { _, _ ->
+                    viewLifecycleOwner.lifecycleScope.launch {
+                        app.questionRepository.removeSubject(subject)
+                        loadSubjects()
+                    }
+                }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
+        })
+        binding.rvSubjectList.layoutManager = LinearLayoutManager(requireContext())
+        binding.rvSubjectList.adapter = subjectAdapter
+        binding.btnAddSubject.setOnClickListener { showAddSubjectDialog() }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        loadSubjects()
+    }
+
+    private fun loadSubjects() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val app = requireActivity().application as App
+            val subjects = app.questionRepository.allSubjects()
+            subjectAdapter.setItems(subjects)
+            binding.tvSubjectEmpty.visibility = if (subjects.isEmpty()) View.VISIBLE else View.GONE
+            binding.rvSubjectList.visibility = if (subjects.isEmpty()) View.GONE else View.VISIBLE
+        }
+    }
+
+    private fun showAddSubjectDialog() {
+        val input = EditText(requireContext()).apply {
+            hint = getString(R.string.settings_subject_hint)
+            inputType = InputType.TYPE_CLASS_TEXT
+        }
+        val dialog = AlertDialog.Builder(requireContext())
+            .setTitle(R.string.settings_add_subject)
+            .setView(input)
+            .setPositiveButton(R.string.add, null)
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                viewLifecycleOwner.lifecycleScope.launch {
+                    val app = requireActivity().application as App
+                    val ok = app.questionRepository.addSubject(input.text.toString())
+                    if (ok) {
+                        Toast.makeText(requireContext(), R.string.subject_added, Toast.LENGTH_SHORT).show()
+                        loadSubjects()
+                        dialog.dismiss()
+                    } else {
+                        Toast.makeText(requireContext(), R.string.subject_exists, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun updateReminderTimeText(hour: Int, minute: Int) {
+        binding.tvReminderTime.text = String.format(Locale.CHINA, "%02d:%02d", hour, minute)
+    }
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    override fun onDestroyView() {
+        super.onDestroyView()
+        _binding = null
+    }
+}

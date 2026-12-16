@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="color_primary">#3F51B5</color>
+    <color name="color_on_primary">#FFFFFF</color>
+    <color name="color_secondary">#00897B</color>
+    <color name="color_on_secondary">#FFFFFF</color>
+    <color name="color_background">#F5F6FA</color>
+    <color name="color_card_background">#FFFFFF</color>
+    <color name="color_text_primary">#212121</color>
+    <color name="color_text_secondary">#757575</color>
+    <color name="color_divider">#E0E0E0</color>
+    <color name="color_rating_again">#E53935</color>
+    <color name="color_rating_fuzzy">#FB8C00</color>
+    <color name="color_rating_easy">#43A047</color>
+    <color name="ic_launcher_background">#3F51B5</color>
+</resources>

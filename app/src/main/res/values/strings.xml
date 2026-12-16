@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">错题拍拍</string>
+
+    <!-- 底部导航 -->
+    <string name="nav_home">首页</string>
+    <string name="nav_list">错题本</string>
+    <string name="nav_stats">统计</string>
+    <string name="nav_settings">设置</string>
+
+    <!-- 首页 -->
+    <string name="home_slogan">拍照即录入，AI 自动整理，遗忘曲线安排复习</string>
+    <string name="home_today_due">今日待复习</string>
+    <string name="home_total_questions">错题总数</string>
+    <string name="home_mastery">掌握度</string>
+    <string name="home_mastery_format">已掌握 %1$d / %2$d 题</string>
+    <string name="home_start_review">开始复习</string>
+    <string name="home_take_photo">拍照录入错题</string>
+
+    <!-- 错题列表 -->
+    <string name="list_search_hint">搜索题干或解析关键词</string>
+    <string name="list_all_subjects">全部科目</string>
+    <string name="list_all_knowledge_points">全部知识点</string>
+    <string name="list_empty">暂无错题，快去拍照录入吧</string>
+    <string name="delete_confirm_title">删除错题</string>
+    <string name="delete_confirm_message">确定删除这道错题吗？删除后不可恢复。</string>
+    <string name="delete">删除</string>
+    <string name="cancel">取消</string>
+    <string name="due_today">今日到期</string>
+    <string name="due_format">下次复习：%1$s</string>
+
+    <!-- 拍照页 -->
+    <string name="camera_take_photo">拍摄</string>
+    <string name="camera_pick_album">相册</string>
+    <string name="camera_permission_denied">未授予相机权限，无法拍照</string>
+    <string name="camera_save_failed">图片保存失败，请重试</string>
+    <string name="camera_close">关闭</string>
+
+    <!-- OCR 确认页 -->
+    <string name="ocr_confirm_title">确认题目文字</string>
+    <string name="ocr_question_image">题目图片</string>
+    <string name="ocr_text_hint">题目文字（可编辑修改）</string>
+    <string name="ocr_re_recognize">重新识别</string>
+    <string name="ocr_confirm_save">确认入库</string>
+    <string name="ocr_recognizing">正在识别文字…</string>
+    <string name="ocr_failed">识别失败，可手动输入文字或重新识别</string>
+    <string name="ocr_edit_hint">题目文字（可编辑修改）</string>
+    <string name="re_recognize">重新识别</string>
+    <string name="confirm_save">确认入库</string>
+    <string name="ocr_text_required">请先输入题目文字</string>
+
+    <!-- AI 解析 -->
+    <string name="ai_analyzing">AI 解析中…</string>
+    <string name="ai_result_title">AI 解析结果</string>
+    <string name="ai_result_save">确认保存</string>
+    <string name="ai_failed_title">AI 解析失败</string>
+    <string name="retry">重试</string>
+    <string name="manual_fill">手动填写</string>
+    <string name="api_key_missing">请先在设置页配置 API Key</string>
+
+    <!-- 手动兜底页 -->
+    <string name="manual_fill_title">手动填写错题</string>
+    <string name="manual_question_text">题干文字</string>
+    <string name="manual_subject">科目</string>
+    <string name="manual_knowledge_points">知识点（多个用逗号分隔）</string>
+    <string name="manual_answer">参考答案</string>
+    <string name="manual_analysis">解析</string>
+    <string name="manual_difficulty">难度</string>
+    <string name="manual_difficulty_format">难度：%1$d</string>
+    <string name="manual_save">保存</string>
+    <string name="manual_required">请填写科目和知识点</string>
+
+    <!-- 详情页 -->
+    <string name="detail_title">错题详情</string>
+    <string name="detail_question">题干</string>
+    <string name="detail_answer">参考答案</string>
+    <string name="detail_analysis">解析</string>
+    <string name="detail_knowledge_points">知识点</string>
+    <string name="detail_subject">科目</string>
+    <string name="detail_difficulty">难度</string>
+    <string name="detail_difficulty_format">%1$d / 5</string>
+    <string name="detail_status">状态</string>
+    <string name="detail_next_review">下次复习</string>
+    <string name="detail_review_now">立即复习</string>
+    <string name="detail_no_image">暂无题目图片</string>
+
+    <!-- 复习模式 -->
+    <string name="review_title">复习模式</string>
+    <string name="review_progress_format">第 %1$d / %2$d 题</string>
+    <string name="review_show_answer">显示答案</string>
+    <string name="review_rate_again">不会</string>
+    <string name="review_rate_fuzzy">模糊</string>
+    <string name="review_rate_easy">会</string>
+    <string name="review_empty">今日没有到期的错题，明天再来吧</string>
+    <string name="review_done">今日复习完成，继续保持！</string>
+    <string name="review_finish">完成</string>
+
+    <!-- 统计 -->
+    <string name="stats_kp_distribution">知识点分布</string>
+    <string name="stats_review_volume">近 7 天复习量</string>
+    <string name="stats_mastery">掌握度</string>
+    <string name="stats_mastery_format">已掌握 %1$d / %2$d 题</string>
+    <string name="stats_empty">暂无学习数据，先录入几道错题吧</string>
+
+    <!-- 设置 -->
+    <string name="settings_api_key">大模型 API Key</string>
+    <string name="settings_api_key_hint">输入智谱 / 通义千问 / DeepSeek 的 API Key</string>
+    <string name="settings_save_key">保存 Key</string>
+    <string name="settings_key_saved">API Key 已保存</string>
+    <string name="settings_reminder">每日复习提醒</string>
+    <string name="settings_reminder_switch">开启每日提醒</string>
+    <string name="settings_reminder_time">提醒时间</string>
+    <string name="settings_set_time">设置时间</string>
+    <string name="settings_reminder_saved">提醒时间已更新</string>
+    <string name="settings_reminder_canceled">已关闭每日提醒</string>
+    <string name="settings_subject_manage">科目管理</string>
+    <string name="settings_add_subject">新增科目</string>
+    <string name="settings_subject_hint">输入科目名称</string>
+    <string name="subject_added">已添加</string>
+    <string name="subject_exists">该科目已存在</string>
+    <string name="subject_empty">暂无科目</string>
+    <string name="subject_delete">删除科目</string>
+    <string name="add">添加</string>
+    <string name="settings_subject_delete_confirm">确定删除该科目？</string>
+
+    <!-- 通知 -->
+    <string name="notify_channel_name">复习提醒</string>
+    <string name="notify_channel_desc">每日到期错题复习提醒</string>
+    <string name="notify_title">错题拍拍</string>
+    <string name="notify_content">今日有 %1$d 道错题待复习，快来巩固记忆吧</string>
+
+    <!-- 通用 -->
+    <string name="back">返回</string>
+    <string name="loading">加载中…</string>
+    <string name="save_failed">保存失败，请重试</string>
+</resources>
