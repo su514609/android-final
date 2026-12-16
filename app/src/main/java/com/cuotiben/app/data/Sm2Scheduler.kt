@@ -1,6 +1,5 @@
-package com.cuotiben.app.review
+package com.cuotiben.app.data
 
-import com.cuotiben.app.data.Question
 import kotlin.math.round
 
 /**
@@ -22,6 +21,8 @@ object Sm2Scheduler {
     const val MIN_EASE_FACTOR = 1.3f
     const val MASTERED_INTERVAL_DAYS = 21
 
+    private const val DAY_MILLIS = 24L * 60 * 60 * 1000
+
     fun update(q: Question, rating: Int, reviewedAt: Long): Question {
         require(rating == RATING_AGAIN || rating == RATING_FUZZY || rating == RATING_EASY) {
             "rating 必须为 1、3、5，实际为 $rating"
@@ -31,7 +32,7 @@ object Sm2Scheduler {
                 repetitions = 0,
                 interval = 1,
                 easeFactor = maxOf(MIN_EASE_FACTOR, q.easeFactor),
-                dueDate = reviewedAt + DateUtils.DAY_MILLIS,
+                dueDate = reviewedAt + DAY_MILLIS,
                 lastReviewedAt = reviewedAt,
                 status = Question.STATUS_LEARNING
             )
@@ -50,7 +51,7 @@ object Sm2Scheduler {
                 repetitions = repetitions,
                 interval = interval,
                 easeFactor = newEaseFactor,
-                dueDate = reviewedAt + interval * DateUtils.DAY_MILLIS,
+                dueDate = reviewedAt + interval * DAY_MILLIS,
                 lastReviewedAt = reviewedAt,
                 status = if (interval >= MASTERED_INTERVAL_DAYS) {
                     Question.STATUS_MASTERED

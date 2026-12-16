@@ -1,11 +1,10 @@
 package com.cuotiben.app.data
 
 import androidx.room.withTransaction
-import com.cuotiben.app.review.Sm2Scheduler
 
 /**
  * QuestionRepository 的 Room 实现。
- * updateReview 组合 review 模块的纯算法 Sm2Scheduler 与事务写入。
+ * updateReview 组合纯算法 Sm2Scheduler 与事务写入。
  */
 class QuestionRepositoryImpl(private val database: AppDatabase) : QuestionRepository {
 

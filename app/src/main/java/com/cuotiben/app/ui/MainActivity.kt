@@ -34,7 +34,7 @@ class MainActivity : AppCompatActivity() {
             true
         }
         if (savedInstanceState == null) {
-            binding.bottomNav.selectedItemId = R.id.nav_home
+            binding.bottomNav.selectedItemId = intent.getIntExtra(EXTRA_NAV_TAB, R.id.nav_home)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
@@ -57,5 +57,10 @@ class MainActivity : AppCompatActivity() {
         supportFragmentManager.beginTransaction()
             .replace(R.id.fragment_container, fragment)
             .commit()
+    }
+
+    companion object {
+        /** 指定初始选中的底部导航项（取值 R.id.nav_*），供其他页面跳转到指定 Tab */
+        const val EXTRA_NAV_TAB = "extra_nav_tab"
     }
 }

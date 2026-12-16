@@ -1,4 +1,4 @@
-package com.cuotiben.app.ocr
+package com.cuotiben.app.ui.camera
 
 import android.Manifest
 import android.content.Intent
@@ -17,6 +17,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.cuotiben.app.R
 import com.cuotiben.app.databinding.ActivityCameraBinding
+import com.cuotiben.app.ocr.ImageStorage
 import com.cuotiben.app.ui.confirm.OcrConfirmActivity
 import kotlinx.coroutines.launch
 

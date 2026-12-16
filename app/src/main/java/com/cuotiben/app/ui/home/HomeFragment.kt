@@ -10,7 +10,7 @@ import androidx.lifecycle.lifecycleScope
 import com.cuotiben.app.App
 import com.cuotiben.app.R
 import com.cuotiben.app.databinding.FragmentHomeBinding
-import com.cuotiben.app.ocr.CameraActivity
+import com.cuotiben.app.ui.camera.CameraActivity
 import com.cuotiben.app.review.DateUtils
 import com.cuotiben.app.ui.review.ReviewActivity
 import kotlinx.coroutines.launch
@@ -19,7 +19,7 @@ import kotlinx.coroutines.launch
 class HomeFragment : Fragment() {
 
     private var _binding: FragmentHomeBinding? = null
-    private val binding get() = _binding!!
+    private val binding get() = requireNotNull(_binding)
 
     override fun onCreateView(
         inflater: LayoutInflater,

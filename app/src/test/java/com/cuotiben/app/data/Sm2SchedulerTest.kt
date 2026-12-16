@@ -1,6 +1,5 @@
-package com.cuotiben.app.review
+package com.cuotiben.app.data
 
-import com.cuotiben.app.data.Question
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -8,6 +7,7 @@ import org.junit.Test
 class Sm2SchedulerTest {
 
     private val reviewedAt = 1_000_000_000_000L
+    private val dayMillis = 24L * 60 * 60 * 1000
 
     @Test
     fun `连续答对时复习间隔为 1、6、17 天`() {
@@ -16,7 +16,7 @@ class Sm2SchedulerTest {
         q = Sm2Scheduler.update(q, Sm2Scheduler.RATING_EASY, reviewedAt)
         assertEquals(1, q.repetitions)
         assertEquals(1, q.interval)
-        assertEquals(reviewedAt + 1 * DateUtils.DAY_MILLIS, q.dueDate)
+        assertEquals(reviewedAt + 1 * dayMillis, q.dueDate)
 
         q = Sm2Scheduler.update(q, Sm2Scheduler.RATING_EASY, reviewedAt)
         assertEquals(2, q.repetitions)
@@ -35,7 +35,7 @@ class Sm2SchedulerTest {
 
         assertEquals(0, q.repetitions)
         assertEquals(1, q.interval)
-        assertEquals(reviewedAt + DateUtils.DAY_MILLIS, q.dueDate)
+        assertEquals(reviewedAt + dayMillis, q.dueDate)
         assertEquals(Question.STATUS_LEARNING, q.status)
     }
 

@@ -40,9 +40,9 @@ class QuestionDetailActivity : AppCompatActivity() {
                 return@launch
             }
             binding.tvQuestionText.text = q.ocrText
-            binding.tvAnswer.text = q.answer.ifBlank { getString(R.string.detail_no_image) }
-            binding.tvAnalysis.text = q.analysis.ifBlank { getString(R.string.detail_no_image) }
-            binding.tvKnowledgePoints.text = q.knowledgePoints.ifBlank { getString(R.string.detail_no_image) }
+            binding.tvAnswer.text = q.answer.ifBlank { getString(R.string.detail_empty) }
+            binding.tvAnalysis.text = q.analysis.ifBlank { getString(R.string.detail_empty) }
+            binding.tvKnowledgePoints.text = q.knowledgePoints.ifBlank { getString(R.string.detail_empty) }
             binding.tvSubject.text = q.subject
             binding.tvDifficulty.text = getString(R.string.detail_difficulty_format, q.difficulty)
             binding.tvStatus.text = q.status

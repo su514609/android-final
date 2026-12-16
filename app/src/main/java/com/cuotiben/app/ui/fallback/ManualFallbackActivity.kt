@@ -30,7 +30,11 @@ class ManualFallbackActivity : AppCompatActivity() {
         imagePath = intent.getStringExtra(EXTRA_IMAGE_PATH).orEmpty()
         val ocrText = intent.getStringExtra(EXTRA_OCR_TEXT).orEmpty()
         binding.etOcrText.setText(ocrText)
-        Glide.with(this).load(File(imagePath)).into(binding.ivQuestionImage)
+        if (imagePath.isNotBlank() && File(imagePath).exists()) {
+            Glide.with(this).load(File(imagePath)).into(binding.ivQuestionImage)
+        } else {
+            binding.ivQuestionImage.setImageResource(R.drawable.ic_image)
+        }
 
         binding.seekbarDifficulty.max = 4
         binding.seekbarDifficulty.progress = 2

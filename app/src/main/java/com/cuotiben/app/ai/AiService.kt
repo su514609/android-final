@@ -11,7 +11,19 @@ import retrofit2.converter.gson.GsonConverterFactory
 
 sealed class AiResult {
     data class Success(val analysis: AiAnalysis) : AiResult()
-    data class Failure(val message: String) : AiResult()
+    data class Failure(val reason: FailureReason) : AiResult()
+}
+
+/** AI 解析失败原因，UI 层据此映射 strings.xml 文案与兜底入口 */
+enum class FailureReason {
+    /** 未配置 API Key，UI 引导跳转设置页 */
+    NO_API_KEY,
+
+    /** 接口返回错误（Key 无效、额度不足、限流等） */
+    API_ERROR,
+
+    /** 网络异常或返回内容无法解析 */
+    NETWORK_OR_PARSE
 }
 
 /**
@@ -41,7 +53,7 @@ class AiService(private val settingsRepository: SettingsRepository) {
     suspend fun analyze(ocrText: String): AiResult {
         val apiKey = settingsRepository.apiKey
         if (apiKey.isBlank()) {
-            return AiResult.Failure("请先在设置页配置 API Key")
+            return AiResult.Failure(FailureReason.NO_API_KEY)
         }
         val prompt = PromptBuilder.build(ocrText)
         val request = ChatRequest(messages = listOf(ChatMessage(role = "user", content = prompt)))
@@ -50,7 +62,7 @@ class AiService(private val settingsRepository: SettingsRepository) {
             val response = runCatching { api.chat("Bearer $apiKey", request) }.getOrNull()
             if (response != null) {
                 if (response.error != null) {
-                    return AiResult.Failure("API 返回错误：${response.error.message ?: "未知错误"}")
+                    return AiResult.Failure(FailureReason.API_ERROR)
                 }
                 val content = response.choices?.firstOrNull()?.message?.content.orEmpty()
                 if (content.isNotBlank()) {
@@ -62,7 +74,7 @@ class AiService(private val settingsRepository: SettingsRepository) {
                 delay(RETRY_DELAY_BASE_MS * (attempt + 1))
             }
         }
-        return AiResult.Failure("AI 解析失败，网络异常或额度不足，可重试或手动填写")
+        return AiResult.Failure(FailureReason.NETWORK_OR_PARSE)
     }
 
     /** 返回结构的可空 DTO，避免 Gson 把缺失字段填成 null 导致非空类型崩溃 */

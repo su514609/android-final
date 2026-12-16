@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
 class SettingsFragment : Fragment() {
 
     private var _binding: FragmentSettingsBinding? = null
-    private val binding get() = _binding!!
+    private val binding get() = requireNotNull(_binding)
 
     private lateinit var subjectAdapter: SubjectAdapter
 
@@ -131,9 +131,14 @@ class SettingsFragment : Fragment() {
             .create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val name = input.text.toString().trim()
+                if (name.isBlank()) {
+                    Toast.makeText(requireContext(), R.string.settings_subject_hint, Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
                 viewLifecycleOwner.lifecycleScope.launch {
                     val app = requireActivity().application as App
-                    val ok = app.questionRepository.addSubject(input.text.toString())
+                    val ok = app.questionRepository.addSubject(name)
                     if (ok) {
                         Toast.makeText(requireContext(), R.string.subject_added, Toast.LENGTH_SHORT).show()
                         loadSubjects()

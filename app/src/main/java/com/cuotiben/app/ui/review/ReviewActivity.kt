@@ -11,7 +11,7 @@ import com.cuotiben.app.R
 import com.cuotiben.app.data.Question
 import com.cuotiben.app.databinding.ActivityReviewBinding
 import com.cuotiben.app.review.DateUtils
-import com.cuotiben.app.review.Sm2Scheduler
+import com.cuotiben.app.data.Sm2Scheduler
 import java.io.File
 import kotlinx.coroutines.launch
 
@@ -96,6 +96,7 @@ class ReviewActivity : AppCompatActivity() {
 
     private fun rate(rating: Int) {
         if (!answered) return
+        answered = false
         val q = queue[index]
         val app = application as App
         lifecycleScope.launch {

@@ -12,13 +12,15 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.cuotiben.app.R
-import com.cuotiben.app.ui.review.ReviewActivity
 
 /** 复习提醒通知：渠道创建 + 到期提醒 */
 object Notifier {
 
     private const val CHANNEL_ID = "review_reminder"
     private const val NOTIFICATION_ID = 1001
+
+    // 用组件名构造跳转 Intent，避免 review 包反向依赖 ui 包（开发规约 3.2 依赖方向）
+    private const val REVIEW_ACTIVITY_CLASS = "com.cuotiben.app.ui.review.ReviewActivity"
 
     private fun createChannel(context: Context) {
         val channel = NotificationChannel(
@@ -39,7 +41,7 @@ object Notifier {
             return
         }
         createChannel(context)
-        val intent = Intent(context, ReviewActivity::class.java)
+        val intent = Intent().setClassName(context, REVIEW_ACTIVITY_CLASS)
         val pendingIntent = PendingIntent.getActivity(
             context,
             0,

@@ -173,20 +173,34 @@ interval >= 21 → 状态 = 已掌握
 | 6 | 间隔不足 21 天 | status=学习中 |
 | 7 | 非法 rating（2、6） | 抛 IllegalArgumentException |
 
-### 6.2 执行与结果
+### 6.2 DAO 仪器测试（QuestionDaoTest，androidTest / 内存数据库）
+
+覆盖开发规约第 11 节"DAO 增删改查"要求，共 6 个用例（需模拟器/真机执行，`assembleDebugAndroidTest` 已保证可编译）：
+
+| # | 用例 | 预期结果 |
+|---|---|---|
+| 1 | 插入错题后可查询且科目自动入库 | id>0，状态=新题，难度因子 2.5，科目表含"数学" |
+| 2 | 到期题目过滤未到期并按到期时间升序排列 | dueDate≤today 的题目按 dueDate 升序返回，dueCount 一致 |
+| 3 | 自评"会"更新复习计划并写入复习记录 | repetitions=1、interval=6、dueDate 后移、ReviewLog 新增 1 条 |
+| 4 | 删除错题级联删除复习记录 | 题目与关联 ReviewLog 一并删除 |
+| 5 | 科目可增删且重名添加被拒绝 | 重复科目返回 false，删除后科目表减少 |
+| 6 | 关键词搜索匹配题干与解析且组合筛选生效 | 关键词/科目/知识点筛选结果正确 |
+
+### 6.3 执行与结果
 
 ```bash
-gradle testDebugUnitTest   # 运行单元测试
-gradle assembleDebug       # 打 debug APK
+gradle testDebugUnitTest          # 运行单元测试
+gradle assembleDebug              # 打 debug APK
+gradle assembleDebugAndroidTest   # 编译 DAO 仪器测试 APK
 ```
 
-实测结果：**7 个用例全部通过（tests=7, failures=0, errors=0）**；`assembleDebug` 构建成功，产物 `app-debug.apk`（约 50 MB，含 ML Kit 端侧模型与三架构 native 库）。
+实测结果：**7 个单元测试用例全部通过（tests=7, failures=0, errors=0）**；`assembleDebug` 构建成功，产物 `app-debug.apk`（约 50 MB，含 ML Kit 端侧模型与三架构 native 库）；`assembleDebugAndroidTest` 编译通过，DAO 测试待真机/模拟器执行。
 
-### 6.3 真机手工测试要点
+### 6.4 真机手工测试要点
 
 1. 拍照 → OCR 出文字 → 修改文字 → AI 解析 → 保存 → 详情页展示正确；
 2. 关闭网络 → AI 解析失败 → 重试 → 手动填写兜底页保存成功；
-3. 复习模式连续自评"会"→ 列表"下次复习"日期按 1/6/16 天变化；自评"不会"→ 次日到期；
+3. 复习模式连续自评"会"→ 列表"下次复习"日期按 1/6/17 天变化；自评"不会"→ 次日到期；
 4. 长按列表删除 → 错题与图片同步删除；
 5. 设置提醒时间 → 到点收到通知，点击进入复习页。
 
@@ -211,7 +225,7 @@ gradle assembleDebug       # 打 debug APK
 
 ## 9. 架构权衡与例外说明
 
-1. **数据层对 review 的依赖例外**：开发规约约定"data 不依赖业务包"，但冻结接口 `updateReview(q, rating)` 要求仓库层在事务中同时完成 SM-2 计算与复习记录写入，因此 `QuestionRepositoryImpl` 引入了 `review.Sm2Scheduler`（纯 Kotlin 算法类，无 Android 依赖）。这是接口冻结带来的务实妥协，未破坏分层本质（data 未依赖 ocr/ai/ui）。
+1. **依赖方向整改**：初版 `data → review`（Repository 调用 `review.Sm2Scheduler`）与 `ocr → ui`（CameraActivity 跳转确认页）两处违反规约依赖方向。整改后：`Sm2Scheduler`（纯 Kotlin 算法类）移入 `data` 包，仓库层同包调用；`CameraActivity`（页面类）移入 `ui/camera` 包；通知跳转改用组件名字符串构造 Intent，避免 `review → ui` 反向依赖。整改后依赖矩阵严格满足"ui → ocr/ai/review → data，data 不依赖业务包"。
 2. **compileSdk=37 与新 SDK 目录命名**：本机 Android SDK 平台目录为 `android-37.0`（新版命名，package.xml 中 api-level 为 "37.0"），AGP 8.7.3 按 `android-37` 查找且无法解析小数 api-level，已复制为 `android-37` 目录并仅修正副本声明（原目录未改动）。换用 Android Studio 内置 SDK 或升级 AGP 后可移除该副本。
 3. **非 ASCII 构建路径**：项目路径含中文（"android期末"）时，JDK 启动器按系统 ANSI 码页解析 Gradle 的 UTF-8 @argfile，单元测试 worker 类路径乱码导致 ClassNotFoundException。`app/build.gradle.kts` 中已做检测：路径含非 ASCII 字符时自动把构建输出重定向到 `C:/Users/Public/cuotiben-build`（ASCII 路径），路径正常的环境不受影响。
 4. **仓库镜像**：settings.gradle.kts 将阿里云镜像置于官方仓库之前，国内网络可直接构建；wrapper 分发地址指向腾讯镜像。
@@ -228,12 +242,13 @@ gradle assembleDebug       # 打 debug APK
 android-final/
 ├── app/src/main/java/com/cuotiben/app/
 │   ├── App.kt                    # Application：依赖装配
-│   ├── data/                     # Room 实体、DAO、数据库、Repository
-│   ├── ocr/                      # 图片存储、ML Kit 识别、拍照页
+│   ├── data/                     # Room 实体、DAO、数据库、Repository、SM-2 算法
+│   ├── ocr/                      # 图片存储、ML Kit 识别
 │   ├── ai/                       # Retrofit、Prompt、解析与兜底
-│   ├── review/                   # SM-2、日期工具、通知、WorkManager
-│   └── ui/                       # 四个主页面 + 确认/兜底/详情/复习页 + 适配器
+│   ├── review/                   # 日期工具、通知、WorkManager
+│   └── ui/                       # 四个主页面 + 拍照/确认/兜底/详情/复习页 + 适配器
 ├── app/src/test/                 # Sm2SchedulerTest 单元测试
+├── app/src/androidTest/          # QuestionDaoTest DAO 仪器测试
 ├── docs/                         # 开发计划、需求分析、开发规约
 └── gradle/                       # wrapper（腾讯镜像分发地址）
 ```
@@ -243,4 +258,4 @@ android-final/
 1. 环境：JDK 17+、Android SDK（compileSdk 37）、Gradle 8.9（wrapper 自带）；
 2. 构建：`gradlew assembleDebug`，产物 `app/build/outputs/apk/debug/app-debug.apk`（若项目路径含中文，构建输出在 `C:/Users/Public/cuotiben-build` 下）；
 3. 运行：Android 8.0+ 真机或模拟器，首次使用在"设置"页填入大模型 API Key；
-4. 测试：`gradlew testDebugUnitTest`。
+4. 测试：`gradlew testDebugUnitTest`（单元测试）、`gradlew assembleDebugAndroidTest`（DAO 仪器测试，需真机/模拟器执行）。

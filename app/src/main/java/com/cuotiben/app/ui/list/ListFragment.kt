@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
 class ListFragment : Fragment() {
 
     private var _binding: FragmentListBinding? = null
-    private val binding get() = _binding!!
+    private val binding get() = requireNotNull(_binding)
 
     private lateinit var adapter: QuestionAdapter
     private var subjectOptions = mutableListOf<String>()

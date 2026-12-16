@@ -11,9 +11,11 @@ import com.cuotiben.app.App
 import com.cuotiben.app.R
 import com.cuotiben.app.ai.AiAnalysis
 import com.cuotiben.app.ai.AiResult
+import com.cuotiben.app.ai.FailureReason
 import com.cuotiben.app.data.Question
 import com.cuotiben.app.databinding.ActivityOcrConfirmBinding
 import com.cuotiben.app.review.DateUtils
+import com.cuotiben.app.ui.MainActivity
 import com.cuotiben.app.ui.detail.QuestionDetailActivity
 import com.cuotiben.app.ui.fallback.ManualFallbackActivity
 import java.io.File
@@ -34,7 +36,11 @@ class OcrConfirmActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         imagePath = intent.getStringExtra(EXTRA_IMAGE_PATH).orEmpty()
-        Glide.with(this).load(File(imagePath)).into(binding.ivQuestionImage)
+        if (imagePath.isNotBlank() && File(imagePath).exists()) {
+            Glide.with(this).load(File(imagePath)).into(binding.ivQuestionImage)
+        } else {
+            binding.ivQuestionImage.setImageResource(R.drawable.ic_image)
+        }
 
         binding.btnReRecognize.setOnClickListener { runRecognition() }
         binding.btnConfirmSave.setOnClickListener {
@@ -50,16 +56,14 @@ class OcrConfirmActivity : AppCompatActivity() {
 
     private fun runRecognition() {
         val app = application as App
-        binding.progressBar.visibility = android.view.View.VISIBLE
-        binding.tvProgressText.visibility = android.view.View.VISIBLE
+        binding.progressLayout.visibility = android.view.View.VISIBLE
         lifecycleScope.launch {
             val text = try {
                 app.ocrRecognizer.recognize(imagePath)
             } catch (e: Exception) {
                 ""
             }
-            binding.progressBar.visibility = android.view.View.GONE
-            binding.tvProgressText.visibility = android.view.View.GONE
+            binding.progressLayout.visibility = android.view.View.GONE
             if (text.isBlank()) {
                 Toast.makeText(this@OcrConfirmActivity, R.string.ocr_failed, Toast.LENGTH_SHORT).show()
             } else {
@@ -70,36 +74,33 @@ class OcrConfirmActivity : AppCompatActivity() {
 
     private fun analyze(ocrText: String) {
         val app = application as App
-        binding.progressBar.visibility = android.view.View.VISIBLE
         binding.tvProgressText.setText(R.string.ai_analyzing)
-        binding.tvProgressText.visibility = android.view.View.VISIBLE
+        binding.progressLayout.visibility = android.view.View.VISIBLE
         binding.btnConfirmSave.isEnabled = false
         binding.btnReRecognize.isEnabled = false
 
         lifecycleScope.launch {
             val result = app.aiService.analyze(ocrText)
-            binding.progressBar.visibility = android.view.View.GONE
-            binding.tvProgressText.visibility = android.view.View.GONE
+            binding.progressLayout.visibility = android.view.View.GONE
             binding.btnConfirmSave.isEnabled = true
             binding.btnReRecognize.isEnabled = true
 
             when (result) {
                 is AiResult.Success -> showResultDialog(result.analysis)
-                is AiResult.Failure -> showFailureDialog(result.message, ocrText)
+                is AiResult.Failure -> showFailureDialog(result.reason, ocrText)
             }
         }
     }
 
     private fun showResultDialog(analysis: AiAnalysis) {
-        val message = buildString {
-            appendLine("科目：${analysis.subject}")
-            appendLine("知识点：${analysis.knowledgePoints.joinToString("、")}")
-            appendLine("难度：${analysis.difficulty} / 5")
-            appendLine()
-            appendLine("答案：${analysis.answer}")
-            appendLine()
-            appendLine("解析：${analysis.analysis}")
-        }
+        val message = getString(
+            R.string.ai_result_content,
+            analysis.subject,
+            analysis.knowledgePoints.joinToString("、"),
+            analysis.difficulty,
+            analysis.answer,
+            analysis.analysis
+        )
         AlertDialog.Builder(this)
             .setTitle(R.string.ai_result_title)
             .setMessage(message)
@@ -108,11 +109,28 @@ class OcrConfirmActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun showFailureDialog(message: String, ocrText: String) {
+    private fun showFailureDialog(reason: FailureReason, ocrText: String) {
+        val messageId = when (reason) {
+            FailureReason.NO_API_KEY -> R.string.api_key_missing
+            FailureReason.API_ERROR -> R.string.ai_fail_api_error
+            FailureReason.NETWORK_OR_PARSE -> R.string.ai_fail_network
+        }
         AlertDialog.Builder(this)
             .setTitle(R.string.ai_failed_title)
-            .setMessage(message)
-            .setPositiveButton(R.string.retry) { _, _ -> analyze(ocrText) }
+            .setMessage(messageId)
+            .setPositiveButton(
+                if (reason == FailureReason.NO_API_KEY) R.string.ai_go_settings else R.string.retry
+            ) { _, _ ->
+                if (reason == FailureReason.NO_API_KEY) {
+                    startActivity(
+                        Intent(this, MainActivity::class.java)
+                            .putExtra(MainActivity.EXTRA_NAV_TAB, R.id.nav_settings)
+                    )
+                    finish()
+                } else {
+                    analyze(ocrText)
+                }
+            }
             .setNeutralButton(R.string.manual_fill) { _, _ ->
                 startActivity(
                     Intent(this, ManualFallbackActivity::class.java)
