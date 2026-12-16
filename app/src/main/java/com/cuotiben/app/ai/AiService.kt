@@ -1,6 +1,5 @@
 package com.cuotiben.app.ai
 
-import com.cuotiben.app.data.SettingsRepository
 import com.google.gson.Gson
 import com.google.gson.annotations.SerializedName
 import java.util.concurrent.TimeUnit
@@ -32,8 +31,13 @@ enum class FailureReason {
  * 2. 失败自动重试，最多 2 次；
  * 3. 返回非法 JSON 时用正则截取 {...} 再解析；
  * 4. 全部失败返回 Failure，由 UI 层进入手动填写兜底。
+ * baseUrlResolver 与 retryDelayBaseMs 供单元测试注入 MockWebServer 与免等待重试。
  */
-class AiService(private val settingsRepository: SettingsRepository) {
+class AiService(
+    private val config: AiConfig,
+    private val baseUrlResolver: (AiProvider) -> String = { it.baseUrl },
+    private val retryDelayBaseMs: Long = RETRY_DELAY_BASE_MS
+) {
 
     private val gson = Gson()
 
@@ -45,7 +49,7 @@ class AiService(private val settingsRepository: SettingsRepository) {
             .readTimeout(30, TimeUnit.SECONDS)
             .build()
         Retrofit.Builder()
-            .baseUrl(provider.baseUrl)
+            .baseUrl(baseUrlResolver(provider))
             .client(client)
             .addConverterFactory(GsonConverterFactory.create())
             .build()
@@ -53,11 +57,11 @@ class AiService(private val settingsRepository: SettingsRepository) {
     }
 
     suspend fun analyze(ocrText: String): AiResult {
-        val apiKey = settingsRepository.apiKey
+        val apiKey = config.apiKey
         if (apiKey.isBlank()) {
             return AiResult.Failure(FailureReason.NO_API_KEY)
         }
-        val provider = AiProvider.fromPref(settingsRepository.provider)
+        val provider = AiProvider.fromPref(config.provider)
         val prompt = PromptBuilder.build(ocrText)
         val request = ChatRequest(
             model = provider.model,
@@ -78,7 +82,7 @@ class AiService(private val settingsRepository: SettingsRepository) {
                 }
             }
             if (attempt < MAX_ATTEMPTS - 1) {
-                delay(RETRY_DELAY_BASE_MS * (attempt + 1))
+                delay(retryDelayBaseMs * (attempt + 1))
             }
         }
         return AiResult.Failure(FailureReason.NETWORK_OR_PARSE)

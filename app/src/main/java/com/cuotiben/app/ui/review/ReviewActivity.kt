@@ -12,6 +12,7 @@ import com.cuotiben.app.data.Question
 import com.cuotiben.app.databinding.ActivityReviewBinding
 import com.cuotiben.app.review.DateUtils
 import com.cuotiben.app.data.Sm2Scheduler
+import com.cuotiben.app.ui.addSystemBarsPadding
 import java.io.File
 import kotlinx.coroutines.launch
 
@@ -25,11 +26,13 @@ class ReviewActivity : AppCompatActivity() {
     private var queue: List<Question> = emptyList()
     private var index = 0
     private var answered = false
+    private var knowledgePoint: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityReviewBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.root.addSystemBarsPadding()
 
         binding.btnShowAnswer.setOnClickListener { revealAnswer() }
         binding.btnRateAgain.setOnClickListener { rate(Sm2Scheduler.RATING_AGAIN) }
@@ -38,16 +41,19 @@ class ReviewActivity : AppCompatActivity() {
         binding.btnFinish.setOnClickListener { finish() }
 
         val questionId = intent.getLongExtra(EXTRA_QUESTION_ID, -1L)
+        knowledgePoint = intent.getStringExtra(EXTRA_KNOWLEDGE_POINT)
         loadQueue(questionId)
     }
 
     private fun loadQueue(questionId: Long) {
         val app = application as App
         lifecycleScope.launch {
-            queue = if (questionId > 0) {
-                app.questionRepository.getById(questionId)?.let { listOf(it) } ?: emptyList()
-            } else {
-                app.questionRepository.getDueQuestions(DateUtils.startOfToday())
+            queue = when {
+                questionId > 0 ->
+                    app.questionRepository.getById(questionId)?.let { listOf(it) } ?: emptyList()
+                knowledgePoint != null ->
+                    app.questionRepository.query(knowledgePoint = knowledgePoint)
+                else -> app.questionRepository.getDueQuestions(DateUtils.startOfToday())
             }
             render()
         }
@@ -69,7 +75,9 @@ class ReviewActivity : AppCompatActivity() {
         answered = false
         binding.tvProgress.text = getString(R.string.review_progress_format, index + 1, queue.size)
         binding.tvQuestionText.text = q.ocrText
-        binding.tvSubject.text = q.subject
+        binding.tvSubject.text = knowledgePoint?.let { kp ->
+            getString(R.string.review_kp_subject_format, kp, q.subject)
+        } ?: q.subject
         if (q.imagePath.isNotBlank() && File(q.imagePath).exists()) {
             binding.ivQuestionImage.visibility = View.VISIBLE
             Glide.with(this).load(File(q.imagePath)).into(binding.ivQuestionImage)
@@ -115,5 +123,6 @@ class ReviewActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_QUESTION_ID = "extra_question_id"
+        const val EXTRA_KNOWLEDGE_POINT = "extra_knowledge_point"
     }
 }

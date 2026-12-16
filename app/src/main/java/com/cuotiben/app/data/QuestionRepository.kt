@@ -1,5 +1,7 @@
 package com.cuotiben.app.data
 
+import kotlinx.coroutines.flow.Flow
+
 /**
  * 错题仓库接口：并行开发时冻结的数据接口，UI 层只依赖本接口。
  */
@@ -43,4 +45,19 @@ interface QuestionRepository {
 
     /** 某科目下关联的错题数量 */
     suspend fun countBySubject(subject: String): Int
+
+    /** 知识点统计（名称、题数、已掌握数），按题数降序 */
+    suspend fun kpStats(): List<KpStat>
+
+    // ---- 响应式查询：数据变化自动推送，供 ViewModel 订阅 ----
+
+    fun observeAll(): Flow<List<Question>>
+
+    fun observeQuestion(id: Long): Flow<Question?>
+
+    fun observeSubjects(): Flow<List<Subject>>
+
+    fun observeKpStats(): Flow<List<KpStat>>
+
+    fun observeReviewLogs(): Flow<List<ReviewLog>>
 }

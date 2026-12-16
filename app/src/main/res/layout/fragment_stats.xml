@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
@@ -49,11 +50,36 @@
                 android:textSize="@dimen/dimen_text_title"
                 android:textStyle="bold" />
 
-            <com.github.mikephil.charting.charts.PieChart
-                android:id="@+id/chart_pie"
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="@string/stats_kp_tap_hint"
+                android:textColor="@color/color_text_secondary"
+                android:textSize="@dimen/dimen_text_caption" />
+
+            <LinearLayout
+                android:id="@+id/ll_kp_list"
                 android:layout_width="match_parent"
-                android:layout_height="260dp"
-                android:layout_marginTop="@dimen/dimen_spacing_small" />
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/dimen_spacing_small"
+                android:orientation="vertical" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/dimen_spacing_large"
+                android:text="@string/stats_subject_distribution"
+                android:textColor="@color/color_text_primary"
+                android:textSize="@dimen/dimen_text_title"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:id="@+id/ll_subject_list"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/dimen_spacing_small"
+                android:orientation="vertical" />
 
             <TextView
                 android:layout_width="wrap_content"
@@ -67,8 +93,74 @@
             <com.github.mikephil.charting.charts.BarChart
                 android:id="@+id/chart_bar"
                 android:layout_width="match_parent"
-                android:layout_height="260dp"
+                android:layout_height="240dp"
                 android:layout_marginTop="@dimen/dimen_spacing_small" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/dimen_spacing_large"
+                android:text="@string/stats_mastery_trend"
+                android:textColor="@color/color_text_primary"
+                android:textSize="@dimen/dimen_text_title"
+                android:textStyle="bold" />
+
+            <com.github.mikephil.charting.charts.LineChart
+                android:id="@+id/chart_line"
+                android:layout_width="match_parent"
+                android:layout_height="200dp"
+                android:layout_marginTop="@dimen/dimen_spacing_small" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/dimen_spacing_large"
+                android:text="@string/stats_heatmap"
+                android:textColor="@color/color_text_primary"
+                android:textSize="@dimen/dimen_text_title"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/stats_heatmap_less"
+                    android:textColor="@color/color_text_secondary"
+                    android:textSize="@dimen/dimen_text_caption" />
+
+                <View
+                    android:layout_width="10dp"
+                    android:layout_height="10dp"
+                    android:layout_marginHorizontal="4dp"
+                    android:background="@drawable/bg_heatmap_cell_less" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:text="@string/stats_heatmap_more"
+                    android:textColor="@color/color_text_secondary"
+                    android:textSize="@dimen/dimen_text_caption" />
+
+                <View
+                    android:layout_width="10dp"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="6dp"
+                    android:background="@drawable/bg_heatmap_cell_more" />
+            </LinearLayout>
+
+            <androidx.gridlayout.widget.GridLayout
+                android:id="@+id/ll_heatmap"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/dimen_spacing_small"
+                app:columnCount="13"
+                app:useDefaultMargins="false" />
         </LinearLayout>
     </ScrollView>
 

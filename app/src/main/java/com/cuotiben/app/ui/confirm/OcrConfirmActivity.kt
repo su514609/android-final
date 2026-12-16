@@ -1,6 +1,8 @@
 package com.cuotiben.app.ui.confirm
 
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Matrix
 import android.os.Bundle
 import android.widget.ArrayAdapter
 import android.widget.Spinner
@@ -9,6 +11,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.bumptech.glide.Glide
+import com.bumptech.glide.signature.ObjectKey
 import com.cuotiben.app.App
 import com.cuotiben.app.R
 import com.cuotiben.app.ai.AiAnalysis
@@ -16,12 +19,18 @@ import com.cuotiben.app.ai.AiResult
 import com.cuotiben.app.ai.FailureReason
 import com.cuotiben.app.data.Question
 import com.cuotiben.app.databinding.ActivityOcrConfirmBinding
+import com.cuotiben.app.ocr.ImageStorage
+import com.cuotiben.app.ocr.OcrPreprocessor
 import com.cuotiben.app.review.DateUtils
 import com.cuotiben.app.ui.MainActivity
+import com.cuotiben.app.ui.addSystemBarsPadding
 import com.cuotiben.app.ui.detail.QuestionDetailActivity
 import com.cuotiben.app.ui.fallback.ManualFallbackActivity
 import java.io.File
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * OCR 确认页：识别文字可编辑 → 确认入库 → AI 解析 → 结果确认保存；
@@ -36,6 +45,7 @@ class OcrConfirmActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityOcrConfirmBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.root.addSystemBarsPadding()
 
         imagePath = intent.getStringExtra(EXTRA_IMAGE_PATH).orEmpty()
         if (imagePath.isNotBlank() && File(imagePath).exists()) {
@@ -45,6 +55,11 @@ class OcrConfirmActivity : AppCompatActivity() {
         }
 
         binding.btnReRecognize.setOnClickListener { runRecognition() }
+        binding.btnRotate.setOnClickListener { rotateImage() }
+        binding.btnCropApply.setOnClickListener { applyCropAndRecognize() }
+        binding.cropOverlay.onCropChanged = { rect ->
+            binding.btnCropApply.isEnabled = rect != null
+        }
         binding.btnConfirmSave.setOnClickListener {
             val text = binding.etOcrText.text?.toString()?.trim().orEmpty()
             if (text.isBlank()) {
@@ -74,6 +89,64 @@ class OcrConfirmActivity : AppCompatActivity() {
         }
     }
 
+    /** 顺时针旋转 90° 并重新识别，用于拍照方向不对时纠偏 */
+    private fun rotateImage() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            val upright = OcrPreprocessor.decodeUpright(imagePath) ?: return@launch
+            val rotated = Bitmap.createBitmap(
+                upright, 0, 0, upright.width, upright.height,
+                Matrix().apply { postRotate(90f) }, true
+            )
+            upright.recycle()
+            ImageStorage.saveBitmap(File(imagePath), rotated)
+            rotated.recycle()
+            withContext(Dispatchers.Main) {
+                binding.cropOverlay.reset()
+                reloadImage()
+                runRecognition()
+            }
+        }
+    }
+
+    /** 把裁剪框选区从原图裁出、覆盖原图并重新识别 */
+    private fun applyCropAndRecognize() {
+        val rect = binding.cropOverlay.cropRect ?: return
+        val iv = binding.ivQuestionImage
+        if (iv.width <= 0 || iv.height <= 0) return
+        lifecycleScope.launch(Dispatchers.IO) {
+            val upright = OcrPreprocessor.decodeUpright(imagePath) ?: return@launch
+            val scale = minOf(iv.width.toFloat() / upright.width, iv.height.toFloat() / upright.height)
+            val dispW = upright.width * scale
+            val dispH = upright.height * scale
+            val offX = (iv.width - dispW) / 2f
+            val offY = (iv.height - dispH) / 2f
+            val left = ((rect.left - offX) / scale).roundToInt().coerceIn(0, upright.width - 1)
+            val top = ((rect.top - offY) / scale).roundToInt().coerceIn(0, upright.height - 1)
+            val right = ((rect.right - offX) / scale).roundToInt().coerceIn(left + 1, upright.width)
+            val bottom = ((rect.bottom - offY) / scale).roundToInt().coerceIn(top + 1, upright.height)
+            val cropped = runCatching {
+                Bitmap.createBitmap(upright, left, top, right - left, bottom - top)
+            }.getOrNull()
+            upright.recycle()
+            if (cropped != null) {
+                ImageStorage.saveBitmap(File(imagePath), cropped)
+                cropped.recycle()
+                withContext(Dispatchers.Main) {
+                    binding.cropOverlay.reset()
+                    reloadImage()
+                    runRecognition()
+                }
+            }
+        }
+    }
+
+    private fun reloadImage() {
+        Glide.with(this)
+            .load(File(imagePath))
+            .signature(ObjectKey(System.currentTimeMillis()))
+            .into(binding.ivQuestionImage)
+    }
+
     private fun analyze(ocrText: String) {
         val app = application as App
         binding.tvProgressText.setText(R.string.ai_analyzing)
@@ -97,7 +170,6 @@ class OcrConfirmActivity : AppCompatActivity() {
     private fun showResultDialog(analysis: AiAnalysis) {
         val message = getString(
             R.string.ai_result_content,
-            analysis.subject,
             analysis.knowledgePoints.joinToString("、"),
             analysis.difficulty,
             analysis.answer,

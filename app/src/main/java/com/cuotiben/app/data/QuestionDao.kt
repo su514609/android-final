@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface QuestionDao {
@@ -17,8 +18,14 @@ interface QuestionDao {
     @Query("SELECT * FROM question ORDER BY createdAt DESC")
     suspend fun getAll(): List<Question>
 
+    @Query("SELECT * FROM question ORDER BY createdAt DESC")
+    fun observeAll(): Flow<List<Question>>
+
     @Query("SELECT * FROM question WHERE id = :id")
     suspend fun getById(id: Long): Question?
+
+    @Query("SELECT * FROM question WHERE id = :id")
+    fun observeById(id: Long): Flow<Question?>
 
     @Query("SELECT * FROM question WHERE dueDate <= :today ORDER BY dueDate ASC, createdAt ASC")
     suspend fun getDue(today: Long): List<Question>
@@ -40,13 +47,4 @@ interface QuestionDao {
 
     @Query("SELECT * FROM question WHERE subject = :subject ORDER BY createdAt DESC")
     suspend fun getBySubject(subject: String): List<Question>
-
-    @Query("SELECT * FROM question WHERE knowledgePoints LIKE '%' || :kp || '%' ORDER BY createdAt DESC")
-    suspend fun getByKnowledgePoint(kp: String): List<Question>
-
-    @Query("SELECT * FROM question WHERE subject = :subject AND knowledgePoints LIKE '%' || :kp || '%' ORDER BY createdAt DESC")
-    suspend fun getBySubjectAndKnowledgePoint(subject: String, kp: String): List<Question>
-
-    @Query("SELECT DISTINCT knowledgePoints FROM question")
-    suspend fun getAllKnowledgePointTexts(): List<String>
 }

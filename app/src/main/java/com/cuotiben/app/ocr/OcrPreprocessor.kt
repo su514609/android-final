@@ -21,20 +21,30 @@ object OcrPreprocessor {
     private const val MIN_CONTRAST_RANGE = 40
 
     fun decodeAndPreprocess(path: String): Bitmap? {
+        val options = BitmapFactory.Options().apply { inSampleSize = computeSampleSize(path) }
+        var decoded = BitmapFactory.decodeFile(path, options) ?: return null
+        decoded = rotateByExif(decoded, path)
+        return enhanceContrast(decoded)
+    }
+
+    /** 解码并按 EXIF 摆正（不做对比度拉伸），供裁剪等显示一致的场景使用 */
+    fun decodeUpright(path: String): Bitmap? {
+        val options = BitmapFactory.Options().apply { inSampleSize = computeSampleSize(path) }
+        val decoded = BitmapFactory.decodeFile(path, options) ?: return null
+        return rotateByExif(decoded, path)
+    }
+
+    private fun computeSampleSize(path: String): Int {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(path, bounds)
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return 1
 
         var sampleSize = 1
         val longSide = maxOf(bounds.outWidth, bounds.outHeight)
         while (longSide / (sampleSize * 2) >= MAX_LONG_SIDE) {
             sampleSize *= 2
         }
-
-        val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-        var decoded = BitmapFactory.decodeFile(path, options) ?: return null
-        decoded = rotateByExif(decoded, path)
-        return enhanceContrast(decoded)
+        return sampleSize
     }
 
     private fun rotateByExif(src: Bitmap, path: String): Bitmap {

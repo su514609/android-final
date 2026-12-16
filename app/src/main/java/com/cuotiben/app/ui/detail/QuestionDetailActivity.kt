@@ -3,13 +3,18 @@ package com.cuotiben.app.ui.detail
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.bumptech.glide.Glide
 import com.cuotiben.app.App
 import com.cuotiben.app.R
+import com.cuotiben.app.data.Question
 import com.cuotiben.app.databinding.ActivityQuestionDetailBinding
 import com.cuotiben.app.review.DateUtils
+import com.cuotiben.app.ui.addSystemBarsPadding
 import com.cuotiben.app.ui.fallback.ManualFallbackActivity
 import com.cuotiben.app.ui.review.ReviewActivity
 import java.io.File
@@ -21,60 +26,65 @@ class QuestionDetailActivity : AppCompatActivity() {
     private lateinit var binding: ActivityQuestionDetailBinding
     private var questionId = -1L
 
+    private val viewModel: QuestionDetailViewModel by viewModels {
+        QuestionDetailViewModel.factory((application as App).questionRepository)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityQuestionDetailBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.root.addSystemBarsPadding()
 
         questionId = intent.getLongExtra(EXTRA_QUESTION_ID, -1L)
         if (questionId <= 0) {
             finish()
+            return
         }
-    }
+        viewModel.load(questionId)
 
-    override fun onResume() {
-        super.onResume()
-        if (questionId > 0) {
-            loadQuestion(questionId)
-        }
-    }
-
-    private fun loadQuestion(questionId: Long) {
-        val app = application as App
         lifecycleScope.launch {
-            val q = app.questionRepository.getById(questionId) ?: run {
-                finish()
-                return@launch
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.question.collect { q ->
+                    if (q != null) {
+                        render(q)
+                    } else if (viewModel.isLoaded) {
+                        finish()
+                    }
+                }
             }
-            binding.tvQuestionText.text = q.ocrText
-            binding.tvAnswer.text = q.answer.ifBlank { getString(R.string.detail_empty) }
-            binding.tvAnalysis.text = q.analysis.ifBlank { getString(R.string.detail_empty) }
-            binding.tvKnowledgePoints.text = q.knowledgePoints.ifBlank { getString(R.string.detail_empty) }
-            binding.tvSubject.text = q.subject
-            binding.tvDifficulty.text = getString(R.string.detail_difficulty_format, q.difficulty)
-            binding.tvStatus.text = q.status
-            binding.tvNextReview.text = DateUtils.formatDate(q.dueDate)
+        }
+    }
 
-            if (q.imagePath.isNotBlank() && File(q.imagePath).exists()) {
-                binding.ivQuestionImage.visibility = View.VISIBLE
-                Glide.with(this@QuestionDetailActivity).load(File(q.imagePath)).into(binding.ivQuestionImage)
-            } else {
-                binding.ivQuestionImage.visibility = View.GONE
-            }
+    private fun render(q: Question) {
+        binding.tvQuestionText.text = q.ocrText
+        binding.tvAnswer.text = q.answer.ifBlank { getString(R.string.detail_empty) }
+        binding.tvAnalysis.text = q.analysis.ifBlank { getString(R.string.detail_empty) }
+        binding.tvKnowledgePoints.text = q.knowledgePoints.ifBlank { getString(R.string.detail_empty) }
+        binding.tvSubject.text = q.subject
+        binding.tvDifficulty.text = getString(R.string.detail_difficulty_format, q.difficulty)
+        binding.tvStatus.text = q.status
+        binding.tvNextReview.text = DateUtils.formatDate(q.dueDate)
 
-            binding.btnEdit.setOnClickListener {
-                startActivity(
-                    Intent(this@QuestionDetailActivity, ManualFallbackActivity::class.java)
-                        .putExtra(ManualFallbackActivity.EXTRA_QUESTION_ID, q.id)
-                )
-            }
+        if (q.imagePath.isNotBlank() && File(q.imagePath).exists()) {
+            binding.ivQuestionImage.visibility = View.VISIBLE
+            Glide.with(this).load(File(q.imagePath)).into(binding.ivQuestionImage)
+        } else {
+            binding.ivQuestionImage.visibility = View.GONE
+        }
 
-            binding.btnReviewNow.setOnClickListener {
-                startActivity(
-                    Intent(this@QuestionDetailActivity, ReviewActivity::class.java)
-                        .putExtra(ReviewActivity.EXTRA_QUESTION_ID, q.id)
-                )
-            }
+        binding.btnEdit.setOnClickListener {
+            startActivity(
+                Intent(this, ManualFallbackActivity::class.java)
+                    .putExtra(ManualFallbackActivity.EXTRA_QUESTION_ID, q.id)
+            )
+        }
+
+        binding.btnReviewNow.setOnClickListener {
+            startActivity(
+                Intent(this, ReviewActivity::class.java)
+                    .putExtra(ReviewActivity.EXTRA_QUESTION_ID, q.id)
+            )
         }
     }
 

@@ -7,13 +7,17 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
-import android.widget.Toast
+import android.widget.Spinner
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.viewModels
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.cuotiben.app.App
 import com.cuotiben.app.R
+import com.cuotiben.app.data.Question
 import com.cuotiben.app.databinding.FragmentListBinding
 import com.cuotiben.app.ocr.ImageStorage
 import com.cuotiben.app.ui.QuestionAdapter
@@ -26,9 +30,13 @@ class ListFragment : Fragment() {
     private var _binding: FragmentListBinding? = null
     private val binding get() = requireNotNull(_binding)
 
+    private val viewModel: ListViewModel by viewModels {
+        ListViewModel.factory((requireActivity().application as App).questionRepository)
+    }
+
     private lateinit var adapter: QuestionAdapter
-    private var subjectOptions = mutableListOf<String>()
-    private var knowledgePointOptions = mutableListOf<String>()
+    private var subjectOptions = listOf<String>()
+    private var knowledgePointOptions = listOf<String>()
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -54,36 +62,62 @@ class ListFragment : Fragment() {
 
         binding.etSearch.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = loadData()
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) =
+                viewModel.setKeyword(s?.toString().orEmpty())
+
             override fun afterTextChanged(s: android.text.Editable?) = Unit
         })
 
-        val subjectListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) =
-                loadData()
+        binding.spinnerSubject.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                val allLabel = getString(R.string.list_all_subjects)
+                viewModel.setSubject(subjectOptions.getOrNull(position)?.takeUnless { it == allLabel })
+            }
 
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
         }
-        binding.spinnerSubject.onItemSelectedListener = subjectListener
-        binding.spinnerKnowledgePoint.onItemSelectedListener = subjectListener
-    }
+        binding.spinnerKnowledgePoint.onItemSelectedListener =
+            object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    val allLabel = getString(R.string.list_all_knowledge_points)
+                    viewModel.setKnowledgePoint(
+                        knowledgePointOptions.getOrNull(position)?.takeUnless { it == allLabel }
+                    )
+                }
 
-    override fun onResume() {
-        super.onResume()
-        loadFilters()
-        loadData()
-    }
+                override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+            }
 
-    private fun loadFilters() {
         viewLifecycleOwner.lifecycleScope.launch {
-            val app = requireActivity().application as App
-            val subjects = app.questionRepository.allSubjects().map { it.name }
-            val kps = app.questionRepository.distinctKnowledgePoints()
-            subjectOptions = mutableListOf(getString(R.string.list_all_subjects)).apply { addAll(subjects) }
-            knowledgePointOptions = mutableListOf(getString(R.string.list_all_knowledge_points)).apply { addAll(kps) }
-            binding.spinnerSubject.adapter = makeAdapter(subjectOptions)
-            binding.spinnerKnowledgePoint.adapter = makeAdapter(knowledgePointOptions)
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.uiState.collect { state -> render(state) }
+            }
         }
+    }
+
+    private fun render(state: ListUiState) {
+        val allSubjects = getString(R.string.list_all_subjects)
+        val allKps = getString(R.string.list_all_knowledge_points)
+        updateSpinner(
+            binding.spinnerSubject,
+            listOf(allSubjects) + state.subjects,
+            state.subject
+        )
+        updateSpinner(
+            binding.spinnerKnowledgePoint,
+            listOf(allKps) + state.knowledgePoints,
+            state.knowledgePoint
+        )
+        adapter.setItems(state.questions)
+        binding.tvEmpty.visibility = if (state.questions.isEmpty()) View.VISIBLE else View.GONE
+        binding.rvQuestionList.visibility = if (state.questions.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    /** 重建下拉选项并保持当前选中值，同时更新对应选项缓存 */
+    private fun updateSpinner(spinner: Spinner, options: List<String>, selectedValue: String?) {
+        if (spinner === binding.spinnerSubject) subjectOptions = options else knowledgePointOptions = options
+        spinner.adapter = makeAdapter(options)
+        spinner.setSelection(options.indexOf(selectedValue).coerceAtLeast(0))
     }
 
     private fun makeAdapter(items: List<String>): ArrayAdapter<String> =
@@ -91,22 +125,7 @@ class ListFragment : Fragment() {
             setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         }
 
-    private fun loadData() {
-        viewLifecycleOwner.lifecycleScope.launch {
-            val app = requireActivity().application as App
-            val keyword = binding.etSearch.text?.toString().orEmpty()
-            val subject = subjectOptions.getOrNull(binding.spinnerSubject.selectedItemPosition)
-                ?.takeUnless { it == getString(R.string.list_all_subjects) }
-            val knowledgePoint = knowledgePointOptions.getOrNull(binding.spinnerKnowledgePoint.selectedItemPosition)
-                ?.takeUnless { it == getString(R.string.list_all_knowledge_points) }
-            val result = app.questionRepository.query(keyword, subject, knowledgePoint)
-            adapter.setItems(result)
-            binding.tvEmpty.visibility = if (result.isEmpty()) View.VISIBLE else View.GONE
-            binding.rvQuestionList.visibility = if (result.isEmpty()) View.GONE else View.VISIBLE
-        }
-    }
-
-    private fun confirmDelete(q: com.cuotiben.app.data.Question) {
+    private fun confirmDelete(q: Question) {
         AlertDialog.Builder(requireContext())
             .setTitle(R.string.delete_confirm_title)
             .setMessage(R.string.delete_confirm_message)
@@ -115,11 +134,14 @@ class ListFragment : Fragment() {
                     val app = requireActivity().application as App
                     app.questionRepository.delete(q)
                     ImageStorage.delete(q.imagePath)
-                    loadFilters()
-                    loadData()
                 }
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
+    }
+
+    override fun onDestroyView() {
+        super.onDestroyView()
+        _binding = null
     }
 }

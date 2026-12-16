@@ -150,12 +150,12 @@
             app:icon="@drawable/ic_add"
             app:iconGravity="textStart" />
 
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/rv_subject_list"
+        <LinearLayout
+            android:id="@+id/ll_subject_list"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/dimen_spacing_small"
-            android:nestedScrollingEnabled="false" />
+            android:orientation="vertical" />
 
         <TextView
             android:id="@+id/tv_subject_empty"

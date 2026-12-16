@@ -2,6 +2,7 @@ package com.cuotiben.app
 
 import android.app.Application
 import androidx.room.Room
+import com.cuotiben.app.ai.AiConfig
 import com.cuotiben.app.ai.AiService
 import com.cuotiben.app.data.AppDatabase
 import com.cuotiben.app.data.QuestionRepository
@@ -25,11 +26,16 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        database = Room.databaseBuilder(this, AppDatabase::class.java, "cuotiben.db").build()
+        database = Room.databaseBuilder(this, AppDatabase::class.java, "cuotiben.db")
+            .addMigrations(AppDatabase.MIGRATION_1_2)
+            .build()
         questionRepository = QuestionRepositoryImpl(database)
         settingsRepository = SettingsRepository(this)
         ocrRecognizer = OcrRecognizer()
-        aiService = AiService(settingsRepository)
+        aiService = AiService(object : AiConfig {
+            override val apiKey get() = settingsRepository.apiKey
+            override val provider get() = settingsRepository.provider
+        })
         if (settingsRepository.reminderEnabled) {
             ReminderScheduler.schedule(this, settingsRepository, replace = false)
         }

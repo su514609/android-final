@@ -42,6 +42,9 @@
     <string name="ocr_text_hint">题目文字（可编辑修改）</string>
     <string name="ocr_re_recognize">重新识别</string>
     <string name="ocr_confirm_save">确认入库</string>
+    <string name="ocr_rotate">旋转 90°</string>
+    <string name="ocr_crop_apply">裁剪并识别</string>
+    <string name="ocr_crop_hint">图片方向不对可先旋转；在图片上拖动可框选题目区域再识别</string>
     <string name="ocr_recognizing">正在识别文字…</string>
     <string name="ocr_failed">识别失败，可手动输入文字或重新识别</string>
     <string name="ocr_text_required">请先输入题目文字</string>
@@ -57,7 +60,7 @@
     <string name="ai_go_settings">去设置</string>
     <string name="ai_fail_api_error">AI 接口返回错误，请检查 API Key 与额度后重试</string>
     <string name="ai_fail_network">AI 解析失败：网络异常或内容无法解析，可重试或手动填写</string>
-    <string name="ai_result_content">科目：%1$s\n知识点：%2$s\n难度：%3$d / 5\n\n答案：%4$s\n\n解析：%5$s</string>
+    <string name="ai_result_content">知识点：%1$s\n难度：%2$d / 5\n\n答案：%3$s\n\n解析：%4$s</string>
     <string name="ai_subject_label">科目</string>
     <string name="ai_subject_new">新建科目：%1$s</string>
     <string name="subject_default">未分类</string>
@@ -101,12 +104,22 @@
     <string name="review_empty">今日没有到期的错题，明天再来吧</string>
     <string name="review_done">今日复习完成，继续保持！</string>
     <string name="review_finish">完成</string>
+    <string name="review_kp_subject_format">%1$s · %2$s</string>
 
     <!-- 统计 -->
     <string name="stats_kp_distribution">知识点分布</string>
+    <string name="stats_kp_count_format">%1$d 题</string>
+    <string name="stats_kp_tap_hint">点击知识点可只复习该知识点</string>
+    <string name="stats_kp_mastery_format">%1$d题 · 掌握%2$d%%</string>
+    <string name="stats_subject_distribution">科目分布</string>
+    <string name="stats_subject_count_format">%1$d 题</string>
     <string name="stats_review_volume">近 7 天复习量</string>
     <string name="stats_mastery">掌握度</string>
     <string name="stats_mastery_format">已掌握 %1$d / %2$d 题</string>
+    <string name="stats_mastery_trend">累计掌握趋势（近 90 天）</string>
+    <string name="stats_heatmap">复习热力图（近 90 天）</string>
+    <string name="stats_heatmap_less">少</string>
+    <string name="stats_heatmap_more">多</string>
     <string name="stats_empty">暂无学习数据，先录入几道错题吧</string>
 
     <!-- 设置 -->

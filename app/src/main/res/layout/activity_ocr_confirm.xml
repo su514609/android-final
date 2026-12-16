@@ -4,7 +4,8 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:padding="@dimen/dimen_spacing_normal">
+    android:padding="@dimen/dimen_spacing_normal"
+    android:paddingBottom="40dp">
 
     <TextView
         android:layout_width="wrap_content"
@@ -21,13 +22,57 @@
         app:cardCornerRadius="12dp"
         app:cardElevation="0dp">
 
-        <ImageView
-            android:id="@+id/iv_question_image"
+        <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:contentDescription="@string/ocr_question_image"
-            android:scaleType="fitCenter" />
+            android:layout_height="match_parent">
+
+            <ImageView
+                android:id="@+id/iv_question_image"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@string/ocr_question_image"
+                android:scaleType="fitCenter" />
+
+            <com.cuotiben.app.ui.confirm.CropOverlayView
+                android:id="@+id/crop_overlay"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+        </FrameLayout>
     </com.google.android.material.card.MaterialCardView>
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:text="@string/ocr_crop_hint"
+        android:textColor="@color/color_text_secondary"
+        android:textSize="@dimen/dimen_text_caption" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/dimen_spacing_small"
+        android:orientation="horizontal">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_rotate"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="@dimen/dimen_spacing_small"
+            android:layout_weight="1"
+            android:text="@string/ocr_rotate" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_crop_apply"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/dimen_spacing_small"
+            android:layout_weight="1"
+            android:enabled="false"
+            android:text="@string/ocr_crop_apply" />
+    </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"

@@ -1,32 +1,46 @@
 package com.cuotiben.app.ui.stats
 
+import android.content.Intent
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.viewModels
+import androidx.gridlayout.widget.GridLayout
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.cuotiben.app.App
 import com.cuotiben.app.R
+import com.cuotiben.app.data.KpStat
 import com.cuotiben.app.databinding.FragmentStatsBinding
+import com.cuotiben.app.databinding.ItemKnowledgePointBinding
 import com.cuotiben.app.review.DateUtils
+import com.cuotiben.app.ui.review.ReviewActivity
 import com.github.mikephil.charting.components.XAxis
 import com.github.mikephil.charting.data.BarData
 import com.github.mikephil.charting.data.BarDataSet
 import com.github.mikephil.charting.data.BarEntry
-import com.github.mikephil.charting.data.PieData
-import com.github.mikephil.charting.data.PieDataSet
-import com.github.mikephil.charting.data.PieEntry
+import com.github.mikephil.charting.data.Entry
+import com.github.mikephil.charting.data.LineData
+import com.github.mikephil.charting.data.LineDataSet
 import com.github.mikephil.charting.formatter.IndexAxisValueFormatter
-import com.github.mikephil.charting.utils.ColorTemplate
 import java.util.Calendar
 import kotlinx.coroutines.launch
 
-/** 统计页：知识点分布饼图、近 7 天复习量柱状图、掌握度 */
+/** 统计页：掌握度、知识点/科目分布、近 7 天复习量、累计掌握趋势、复习热力图 */
 class StatsFragment : Fragment() {
 
     private var _binding: FragmentStatsBinding? = null
     private val binding get() = requireNotNull(_binding)
+
+    private val viewModel: StatsViewModel by viewModels {
+        StatsViewModel.factory((requireActivity().application as App).questionRepository)
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -37,78 +51,78 @@ class StatsFragment : Fragment() {
         return binding.root
     }
 
-    override fun onResume() {
-        super.onResume()
-        loadStats()
-    }
-
-    private fun loadStats() {
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         viewLifecycleOwner.lifecycleScope.launch {
-            val app = requireActivity().application as App
-            val questions = app.questionRepository.getAll()
-            val mastered = app.questionRepository.masteredCount()
-
-            if (questions.isEmpty()) {
-                binding.content.visibility = View.GONE
-                binding.tvEmpty.visibility = View.VISIBLE
-                return@launch
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.uiState.collect { state -> render(state) }
             }
-            binding.content.visibility = View.VISIBLE
-            binding.tvEmpty.visibility = View.GONE
-
-            binding.tvMasteryCount.text =
-                getString(R.string.stats_mastery_format, mastered, questions.size)
-            binding.progressMastery.progress = mastered * 100 / questions.size
-
-            renderKnowledgePointPie(questions)
-            renderReviewVolumeBar(app)
         }
     }
 
-    private fun renderKnowledgePointPie(questions: List<com.cuotiben.app.data.Question>) {
-        val counts = mutableMapOf<String, Int>()
-        questions.forEach { q ->
-            q.knowledgePoints.split(',')
-                .map { it.trim() }
-                .filter { it.isNotBlank() }
-                .forEach { kp -> counts[kp] = (counts[kp] ?: 0) + 1 }
-        }
-        val entries = counts.map { (kp, count) -> PieEntry(count.toFloat(), kp) }
-        if (entries.isEmpty()) {
-            binding.chartPie.clear()
+    private fun render(state: StatsUiState) {
+        if (state.total == 0) {
+            binding.content.visibility = View.GONE
+            binding.tvEmpty.visibility = View.VISIBLE
             return
         }
-        val dataSet = PieDataSet(entries, "").apply {
-            colors = ColorTemplate.MATERIAL_COLORS.toList()
-            valueTextSize = 12f
-        }
-        binding.chartPie.apply {
-            data = PieData(dataSet)
-            description.isEnabled = false
-            legend.isEnabled = true
-            setUsePercentValues(false)
-            animateY(500)
-            invalidate()
+        binding.content.visibility = View.VISIBLE
+        binding.tvEmpty.visibility = View.GONE
+
+        binding.tvMasteryCount.text =
+            getString(R.string.stats_mastery_format, state.mastered, state.total)
+        binding.progressMastery.progress = state.mastered * 100 / state.total
+
+        renderKpList(state.kpStats)
+        renderSubjectList(state.subjectCounts)
+        renderVolumeBar(state.volume7d)
+        renderMasteryTrend(state.masteryTrend)
+        renderHeatmap(state.heatmap)
+    }
+
+    private fun renderKpList(stats: List<KpStat>) {
+        binding.llKpList.removeAllViews()
+        if (stats.isEmpty()) return
+        val maxCount = stats.maxOf { it.cnt }
+        val inflater = LayoutInflater.from(requireContext())
+        stats.forEach { kp ->
+            val item = ItemKnowledgePointBinding.inflate(inflater, binding.llKpList, false)
+            item.tvKpName.text = kp.name
+            item.pbKp.max = maxCount
+            item.pbKp.progress = kp.cnt
+            val masteryPercent = if (kp.cnt == 0) 0 else kp.mastered * 100 / kp.cnt
+            item.tvKpCount.text = getString(R.string.stats_kp_mastery_format, kp.cnt, masteryPercent)
+            item.root.setOnClickListener {
+                startActivity(
+                    Intent(requireContext(), ReviewActivity::class.java)
+                        .putExtra(ReviewActivity.EXTRA_KNOWLEDGE_POINT, kp.name)
+                )
+            }
+            binding.llKpList.addView(item.root)
         }
     }
 
-    private suspend fun renderReviewVolumeBar(app: App) {
-        val since = DateUtils.startOfToday() - 6 * DateUtils.DAY_MILLIS
-        val logs = app.questionRepository.reviewLogsSince(since)
-        val counts = IntArray(7)
-        logs.forEach { log ->
-            val dayIndex = ((log.reviewDate - since) / DateUtils.DAY_MILLIS).toInt().coerceIn(0, 6)
-            counts[dayIndex]++
+    private fun renderSubjectList(counts: List<Pair<String, Int>>) {
+        binding.llSubjectList.removeAllViews()
+        if (counts.isEmpty()) return
+        val maxCount = counts.first().second
+        val inflater = LayoutInflater.from(requireContext())
+        counts.forEach { (name, count) ->
+            val item = ItemKnowledgePointBinding.inflate(inflater, binding.llSubjectList, false)
+            item.tvKpName.text = name
+            item.pbKp.max = maxCount
+            item.pbKp.progress = count
+            item.tvKpCount.text = getString(R.string.stats_subject_count_format, count)
+            binding.llSubjectList.addView(item.root)
         }
-        val labels = (0..6).map { i ->
-            val cal = Calendar.getInstance().apply {
-                timeInMillis = since + i * DateUtils.DAY_MILLIS
-            }
-            "${cal.get(Calendar.MONTH) + 1}/${cal.get(Calendar.DAY_OF_MONTH)}"
-        }
-        val entries = counts.mapIndexed { i, c -> BarEntry(i.toFloat(), c.toFloat()) }
+    }
+
+    private fun renderVolumeBar(days: List<DayCount>) {
+        val secondary = ContextCompat.getColor(requireContext(), R.color.color_text_secondary)
+        val labels = days.map { formatShortDate(it.dayStart) }
+        val entries = days.mapIndexed { i, d -> BarEntry(i.toFloat(), d.count.toFloat()) }
         val dataSet = BarDataSet(entries, "").apply {
-            color = requireContext().getColor(R.color.color_primary)
+            color = ContextCompat.getColor(requireContext(), R.color.color_primary)
+            valueTextColor = secondary
             valueTextSize = 12f
         }
         binding.chartBar.apply {
@@ -120,12 +134,90 @@ class StatsFragment : Fragment() {
                 position = XAxis.XAxisPosition.BOTTOM
                 setDrawGridLines(false)
                 granularity = 1f
+                textColor = secondary
             }
             axisRight.isEnabled = false
-            axisLeft.axisMinimum = 0f
-            animateY(500)
+            axisLeft.apply {
+                axisMinimum = 0f
+                textColor = secondary
+                setDrawGridLines(false)
+            }
+            animateY(400)
             invalidate()
         }
+    }
+
+    private fun renderMasteryTrend(trend: List<DayCount>) {
+        val secondary = ContextCompat.getColor(requireContext(), R.color.color_text_secondary)
+        val entries = trend.mapIndexed { i, d -> Entry(i.toFloat(), d.count.toFloat()) }
+        val dataSet = LineDataSet(entries, "").apply {
+            color = ContextCompat.getColor(requireContext(), R.color.color_secondary)
+            lineWidth = 2f
+            setDrawCircles(false)
+            setDrawValues(false)
+            mode = LineDataSet.Mode.HORIZONTAL_BEZIER
+        }
+        // 横轴只标注部分日期，避免拥挤
+        val labels = trend.mapIndexed { i, d ->
+            if (i % 15 == 0 || i == trend.lastIndex) formatShortDate(d.dayStart) else ""
+        }
+        binding.chartLine.apply {
+            data = LineData(dataSet)
+            description.isEnabled = false
+            legend.isEnabled = false
+            xAxis.apply {
+                valueFormatter = IndexAxisValueFormatter(labels)
+                position = XAxis.XAxisPosition.BOTTOM
+                setDrawGridLines(false)
+                granularity = 1f
+                textColor = secondary
+            }
+            axisRight.isEnabled = false
+            axisLeft.apply {
+                axisMinimum = 0f
+                textColor = secondary
+                setDrawGridLines(false)
+            }
+            animateX(400)
+            invalidate()
+        }
+    }
+
+    private fun renderHeatmap(cells: List<DayCount>) {
+        binding.llHeatmap.removeAllViews()
+        if (cells.isEmpty()) return
+        val context = requireContext()
+        val density = resources.displayMetrics.density
+        val cellPx = (16 * density).toInt()
+        val marginPx = (2 * density).toInt()
+        val baseColor = ContextCompat.getColor(context, R.color.color_divider)
+        val primary = ContextCompat.getColor(context, R.color.color_primary)
+
+        cells.forEach { cell ->
+            val cellView = View(context)
+            cellView.background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(heatColor(baseColor, primary, cell.count))
+            }
+            val params = GridLayout.LayoutParams().apply {
+                width = cellPx
+                height = cellPx
+                setMargins(marginPx, marginPx, marginPx, marginPx)
+            }
+            binding.llHeatmap.addView(cellView, params)
+        }
+    }
+
+    private fun heatColor(base: Int, primary: Int, count: Int): Int = when {
+        count <= 0 -> base
+        count == 1 -> ColorUtils.setAlphaComponent(primary, 90)
+        count == 2 -> ColorUtils.setAlphaComponent(primary, 160)
+        else -> primary
+    }
+
+    private fun formatShortDate(millis: Long): String {
+        val cal = Calendar.getInstance().apply { timeInMillis = millis }
+        return "${cal.get(Calendar.MONTH) + 1}/${cal.get(Calendar.DAY_OF_MONTH)}"
     }
 
     override fun onDestroyView() {

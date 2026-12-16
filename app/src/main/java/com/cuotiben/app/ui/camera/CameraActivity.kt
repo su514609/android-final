@@ -18,6 +18,8 @@ import androidx.lifecycle.lifecycleScope
 import com.cuotiben.app.R
 import com.cuotiben.app.databinding.ActivityCameraBinding
 import com.cuotiben.app.ocr.ImageStorage
+import com.cuotiben.app.ui.addStatusBarTopMargin
+import com.cuotiben.app.ui.addSystemBarsPadding
 import com.cuotiben.app.ui.confirm.OcrConfirmActivity
 import kotlinx.coroutines.launch
 
@@ -53,6 +55,9 @@ class CameraActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityCameraBinding.inflate(layoutInflater)
         setContentView(binding.root)
+
+        binding.btnClose.addStatusBarTopMargin()
+        binding.llControls.addSystemBarsPadding(applyTop = false)
 
         binding.btnClose.setOnClickListener { finish() }
         binding.btnTakePhoto.setOnClickListener { takePhoto() }

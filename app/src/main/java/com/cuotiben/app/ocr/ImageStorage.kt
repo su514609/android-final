@@ -1,6 +1,7 @@
 package com.cuotiben.app.ocr
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -29,6 +30,13 @@ object ImageStorage {
     fun delete(path: String) {
         if (path.isNotBlank()) {
             runCatching { File(path).delete() }
+        }
+    }
+
+    /** 把处理后的位图写回指定文件（旋转/裁剪后覆盖原图） */
+    fun saveBitmap(file: File, bitmap: Bitmap) {
+        FileOutputStream(file).use { output ->
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 92, output)
         }
     }
 }

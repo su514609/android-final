@@ -6,12 +6,14 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.viewModels
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.cuotiben.app.App
 import com.cuotiben.app.R
 import com.cuotiben.app.databinding.FragmentHomeBinding
 import com.cuotiben.app.ui.camera.CameraActivity
-import com.cuotiben.app.review.DateUtils
 import com.cuotiben.app.ui.review.ReviewActivity
 import kotlinx.coroutines.launch
 
@@ -20,6 +22,10 @@ class HomeFragment : Fragment() {
 
     private var _binding: FragmentHomeBinding? = null
     private val binding get() = requireNotNull(_binding)
+
+    private val viewModel: HomeViewModel by viewModels {
+        HomeViewModel.factory((requireActivity().application as App).questionRepository)
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -40,26 +46,19 @@ class HomeFragment : Fragment() {
         binding.cardTodayDue.setOnClickListener {
             startActivity(Intent(requireContext(), ReviewActivity::class.java))
         }
-    }
 
-    override fun onResume() {
-        super.onResume()
-        refresh()
-    }
-
-    private fun refresh() {
         viewLifecycleOwner.lifecycleScope.launch {
-            val app = requireActivity().application as App
-            val today = DateUtils.startOfToday()
-            val due = app.questionRepository.dueCount(today)
-            val total = app.questionRepository.totalCount()
-            val mastered = app.questionRepository.masteredCount()
-
-            binding.tvDueCount.text = due.toString()
-            binding.tvTotalCount.text = total.toString()
-            binding.tvMasteryCount.text = getString(R.string.home_mastery_format, mastered, total)
-            binding.progressMastery.progress = if (total == 0) 0 else mastered * 100 / total
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.uiState.collect { state -> render(state) }
+            }
         }
+    }
+
+    private fun render(state: HomeUiState) {
+        binding.tvDueCount.text = state.dueCount.toString()
+        binding.tvTotalCount.text = state.total.toString()
+        binding.tvMasteryCount.text = getString(R.string.home_mastery_format, state.mastered, state.total)
+        binding.progressMastery.progress = if (state.total == 0) 0 else state.mastered * 100 / state.total
     }
 
     override fun onDestroyView() {

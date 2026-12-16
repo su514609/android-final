@@ -55,19 +55,36 @@ object ExportService {
         context.startActivity(Intent.createChooser(intent, chooserTitle))
     }
 
-    /** 解析备份 JSON 并逐条插入，返回恢复数量；解析失败返回 -1 */
-    suspend fun restoreFromJson(repository: QuestionRepository, content: String): Int {
+    /** 解析备份 JSON（兼容 BackupData 包裹格式与旧版裸数组格式），解析失败返回 null */
+    fun parseBackup(content: String): List<Question>? {
         val gson = Gson()
-        val questions = runCatching { gson.fromJson(content, BackupData::class.java) }
+        return runCatching { gson.fromJson(content, BackupData::class.java) }
             .getOrNull()?.questions
             ?: runCatching {
                 gson.fromJson<List<Question>>(content, object : TypeToken<List<Question>>() {}.type)
             }.getOrNull()
-            ?: return -1
-        questions.forEach { q ->
-            repository.insert(q.copy(id = 0))
+    }
+
+    /**
+     * 去重：与已有错题（及同批次内）科目+题干完全一致的条目被剔除；
+     * 题干为空的条目无法可靠判重，原样保留。
+     */
+    fun dedupeNew(existing: List<Question>, incoming: List<Question>): List<Question> {
+        val seen = existing.mapTo(mutableSetOf()) { it.subject to it.ocrText.trim() }
+        val result = mutableListOf<Question>()
+        incoming.forEach { q ->
+            val key = q.subject to q.ocrText.trim()
+            if (key.second.isBlank() || seen.add(key)) result.add(q)
         }
-        return questions.size
+        return result
+    }
+
+    /** 解析备份 JSON 并去重插入，返回新增数量；解析失败返回 -1 */
+    suspend fun restoreFromJson(repository: QuestionRepository, content: String): Int {
+        val questions = parseBackup(content) ?: return -1
+        val toInsert = dedupeNew(repository.getAll(), questions)
+        toInsert.forEach { q -> repository.insert(q.copy(id = 0)) }
+        return toInsert.size
     }
 
     private fun writeExportFile(context: Context, fileName: String, content: String): File? {

@@ -17,16 +17,19 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.viewModels
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.lifecycle.repeatOnLifecycle
 import com.cuotiben.app.App
 import com.cuotiben.app.R
 import com.cuotiben.app.ai.AiProvider
+import com.cuotiben.app.data.Subject
 import com.cuotiben.app.databinding.FragmentSettingsBinding
+import com.cuotiben.app.databinding.ItemSubjectBinding
 import com.cuotiben.app.export.ExportService
 import com.cuotiben.app.review.Notifier
 import com.cuotiben.app.review.ReminderScheduler
-import com.cuotiben.app.ui.SubjectAdapter
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -38,10 +41,12 @@ class SettingsFragment : Fragment() {
     private var _binding: FragmentSettingsBinding? = null
     private val binding get() = requireNotNull(_binding)
 
-    private lateinit var subjectAdapter: SubjectAdapter
-
     private val notificationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    private val viewModel: SettingsViewModel by viewModels {
+        SettingsViewModel.factory((requireActivity().application as App).questionRepository)
+    }
 
     private val importLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -139,29 +144,6 @@ class SettingsFragment : Fragment() {
             Toast.makeText(requireContext(), R.string.settings_notify_test_sent, Toast.LENGTH_SHORT).show()
         }
 
-        subjectAdapter = SubjectAdapter(onDelete = { subject ->
-            viewLifecycleOwner.lifecycleScope.launch {
-                val count = app.questionRepository.countBySubject(subject.name)
-                val message = if (count > 0) {
-                    getString(R.string.settings_subject_delete_with_count, subject.name, count)
-                } else {
-                    getString(R.string.settings_subject_delete_confirm)
-                }
-                AlertDialog.Builder(requireContext())
-                    .setTitle(R.string.delete)
-                    .setMessage(message)
-                    .setPositiveButton(R.string.delete) { _, _ ->
-                        viewLifecycleOwner.lifecycleScope.launch {
-                            app.questionRepository.removeSubject(subject)
-                            loadSubjects()
-                        }
-                    }
-                    .setNegativeButton(R.string.cancel, null)
-                    .show()
-            }
-        })
-        binding.rvSubjectList.layoutManager = LinearLayoutManager(requireContext())
-        binding.rvSubjectList.adapter = subjectAdapter
         binding.btnAddSubject.setOnClickListener { showAddSubjectDialog() }
 
         binding.btnExportText.setOnClickListener {
@@ -198,20 +180,46 @@ class SettingsFragment : Fragment() {
                 .setNegativeButton(R.string.cancel, null)
                 .show()
         }
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.subjects.collect { subjects -> renderSubjects(subjects) }
+            }
+        }
     }
 
-    override fun onResume() {
-        super.onResume()
-        loadSubjects()
+    private fun renderSubjects(subjects: List<Subject>) {
+        binding.llSubjectList.removeAllViews()
+        val inflater = LayoutInflater.from(requireContext())
+        subjects.forEach { s ->
+            val item = ItemSubjectBinding.inflate(inflater, binding.llSubjectList, false)
+            item.tvSubjectName.text = s.name
+            item.btnDeleteSubject.setOnClickListener { confirmDeleteSubject(s) }
+            binding.llSubjectList.addView(item.root)
+        }
+        binding.tvSubjectEmpty.visibility = if (subjects.isEmpty()) View.VISIBLE else View.GONE
+        binding.llSubjectList.visibility = if (subjects.isEmpty()) View.GONE else View.VISIBLE
     }
 
-    private fun loadSubjects() {
+    private fun confirmDeleteSubject(subject: Subject) {
         viewLifecycleOwner.lifecycleScope.launch {
             val app = requireActivity().application as App
-            val subjects = app.questionRepository.allSubjects()
-            subjectAdapter.setItems(subjects)
-            binding.tvSubjectEmpty.visibility = if (subjects.isEmpty()) View.VISIBLE else View.GONE
-            binding.rvSubjectList.visibility = if (subjects.isEmpty()) View.GONE else View.VISIBLE
+            val count = app.questionRepository.countBySubject(subject.name)
+            val message = if (count > 0) {
+                getString(R.string.settings_subject_delete_with_count, subject.name, count)
+            } else {
+                getString(R.string.settings_subject_delete_confirm)
+            }
+            AlertDialog.Builder(requireContext())
+                .setTitle(R.string.delete)
+                .setMessage(message)
+                .setPositiveButton(R.string.delete) { _, _ ->
+                    viewLifecycleOwner.lifecycleScope.launch {
+                        app.questionRepository.removeSubject(subject)
+                    }
+                }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
         }
     }
 
@@ -238,7 +246,6 @@ class SettingsFragment : Fragment() {
                     val ok = app.questionRepository.addSubject(name)
                     if (ok) {
                         Toast.makeText(requireContext(), R.string.subject_added, Toast.LENGTH_SHORT).show()
-                        loadSubjects()
                         dialog.dismiss()
                     } else {
                         Toast.makeText(requireContext(), R.string.subject_exists, Toast.LENGTH_SHORT).show()

@@ -12,6 +12,7 @@ import com.cuotiben.app.R
 import com.cuotiben.app.data.Question
 import com.cuotiben.app.databinding.ActivityManualFallbackBinding
 import com.cuotiben.app.review.DateUtils
+import com.cuotiben.app.ui.addSystemBarsPadding
 import com.cuotiben.app.ui.detail.QuestionDetailActivity
 import java.io.File
 import kotlinx.coroutines.launch
@@ -27,6 +28,7 @@ class ManualFallbackActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityManualFallbackBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.root.addSystemBarsPadding()
 
         editQuestionId = intent.getLongExtra(EXTRA_QUESTION_ID, -1L)
 
