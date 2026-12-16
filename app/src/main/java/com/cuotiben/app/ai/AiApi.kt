@@ -6,7 +6,7 @@ import retrofit2.http.POST
 
 interface AiApi {
 
-    @POST("api/paas/v4/chat/completions")
+    @POST("chat/completions")
     suspend fun chat(
         @Header("Authorization") auth: String,
         @Body request: ChatRequest

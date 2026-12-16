@@ -1,15 +1,11 @@
 package com.cuotiben.app.ai
 
-/** 智谱 API（OpenAI 兼容格式）请求/响应模型 */
+/** OpenAI 兼容格式的请求/响应模型 */
 data class ChatRequest(
-    val model: String = MODEL_GLM_4_FLASH,
+    val model: String,
     val messages: List<ChatMessage>,
     val temperature: Double = 0.2
-) {
-    companion object {
-        const val MODEL_GLM_4_FLASH = "glm-4-flash"
-    }
-}
+)
 
 data class ChatMessage(val role: String, val content: String)
 

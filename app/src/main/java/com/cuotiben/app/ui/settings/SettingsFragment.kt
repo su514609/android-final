@@ -9,6 +9,8 @@ import android.text.InputType
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -19,6 +21,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.cuotiben.app.App
 import com.cuotiben.app.R
+import com.cuotiben.app.ai.AiProvider
 import com.cuotiben.app.databinding.FragmentSettingsBinding
 import com.cuotiben.app.review.ReminderScheduler
 import com.cuotiben.app.ui.SubjectAdapter
@@ -50,6 +53,24 @@ class SettingsFragment : Fragment() {
         val settings = app.settingsRepository
 
         binding.etApiKey.setText(settings.apiKey)
+
+        val providerNames = resources.getStringArray(R.array.settings_provider_names)
+        val providerAdapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_item, providerNames)
+        providerAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        binding.spinnerProvider.adapter = providerAdapter
+        binding.spinnerProvider.setSelection(AiProvider.fromPref(settings.provider).ordinal)
+        binding.spinnerProvider.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                val selected = AiProvider.entries[position]
+                if (selected.prefValue != settings.provider) {
+                    settings.provider = selected.prefValue
+                    Toast.makeText(requireContext(), R.string.settings_provider_saved, Toast.LENGTH_SHORT).show()
+                }
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+
         binding.btnSaveKey.setOnClickListener {
             settings.apiKey = binding.etApiKey.text?.toString()?.trim().orEmpty()
             Toast.makeText(requireContext(), R.string.settings_key_saved, Toast.LENGTH_SHORT).show()

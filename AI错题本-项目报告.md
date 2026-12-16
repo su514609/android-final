@@ -9,7 +9,7 @@
 **错题拍拍**是一款"拍照即录入"的智能错题本 Android 应用：
 
 - 学生拍下错题照片，应用在**端侧离线完成 OCR 文字识别**（ML Kit，免费、不耗流量）；
-- 识别出的题干经用户确认后，调用**免费大模型 API（智谱 GLM-4-Flash）**自动整理知识点、参考答案与详细解析；
+- 识别出的题干经用户确认后，调用**大模型 API（智谱 GLM-4-Flash 免费 / DeepSeek / 通义千问，设置页切换）**自动整理知识点、参考答案与详细解析；
 - 错题入库后，由**简化版 SM-2 间隔重复算法**根据每次复习的自评（不会/模糊/会）动态安排下次复习时间，实现遗忘曲线复习闭环；
 - WorkManager 每日定时检查到期错题并发送本地通知提醒。
 
@@ -25,7 +25,7 @@
 | FR-02 | 相册导入错题 | ✅ 系统相册选择器（PickVisualMedia），图片复制到应用内部目录 |
 | FR-03 | OCR 识别题目文字 | ✅ ML Kit 中文文字识别（端侧离线），识别结果可编辑 |
 | FR-04 | 识别失败重试/手动输入 | ✅ 重新识别按钮；识别失败 Toast 提示，文字框可直接手动输入 |
-| FR-05 | AI 自动整理知识点/答案/解析 | ✅ 调用智谱 GLM-4-Flash，Prompt 要求严格 JSON 返回 |
+| FR-05 | AI 自动整理知识点/答案/解析 | ✅ 调用大模型（智谱/DeepSeek/通义千问可切换），Prompt 要求严格 JSON 返回 |
 | FR-06 | AI 失败兜底 | ✅ 自动重试 2 次 → 失败弹窗提供"重试 / 手动填写 / 取消" |
 | FR-07 | 手动填写错题 | ✅ 兜底页：科目（自动补全）、知识点、答案、解析、难度滑条 |
 | FR-08 | 错题存储 | ✅ Room 三张表（question / review_log / subject） |
@@ -72,7 +72,7 @@
 | UI | XML + ViewBinding + Material 3 | material 1.12.0 |
 | 拍照 | CameraX | 1.4.1 |
 | OCR | ML Kit Text Recognition（中文） | 16.0.1 |
-| 大模型 | 智谱 GLM-4-Flash（OpenAI 兼容 HTTP 接口，Retrofit + Gson） | retrofit 2.11.0 |
+| 大模型 | 智谱 GLM-4-Flash / DeepSeek / 通义千问（OpenAI 兼容 HTTP 接口，设置页切换，Retrofit + Gson） | retrofit 2.11.0 |
 | 数据库 | Room | 2.6.1 |
 | 后台任务 | WorkManager | 2.10.0 |
 | 图片加载 | Glide | 4.16.0 |
@@ -128,9 +128,9 @@
 
 ### 5.2 AI 解析（ai 包）
 
-- 接口：智谱 `https://open.bigmodel.cn/api/paas/v4/chat/completions`（OpenAI 兼容格式），模型 `glm-4-flash`（免费）。
+- 接口：OpenAI 兼容格式，设置页可切换服务商——智谱 `glm-4-flash`（免费）、DeepSeek `deepseek-chat`、通义千问 `qwen-plus`；`AiProvider` 枚举统一封装 baseUrl 与模型名，Retrofit 实例按服务商缓存。
 - **Prompt**：要求严格按 JSON 返回 `{question, answer, analysis, knowledgePoints[], difficulty, subject}`。
-- **容错**：① 网络失败自动重试（共 3 次，退避 1s/2s）；② 返回非纯 JSON 时正则截取 `{...}` 再解析；③ 字段缺失用可空 DTO 兜底，难度钳制 1~5；④ 全部失败返回 `AiResult.Failure`，UI 提供重试 / 手动填写。
+- **容错**：① 网络失败自动重试（共 3 次，退避 1s/2s）；② 返回非纯 JSON 时正则截取 `{...}` 再解析；③ 字段缺失用可空 DTO 兜底，难度钳制 1~5；④ 全部失败返回 `AiResult.Failure`（按原因分类），UI 提供重试 / 手动填写，未配 Key 时引导跳设置页。
 - **隐私**：只发送 OCR 文字，**绝不发送图片**。
 
 ### 5.3 SM-2 间隔重复算法（review 包）

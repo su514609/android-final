@@ -37,13 +37,15 @@ class AiService(private val settingsRepository: SettingsRepository) {
 
     private val gson = Gson()
 
-    private val api: AiApi by lazy {
+    private val apiCache = mutableMapOf<AiProvider, AiApi>()
+
+    private fun apiFor(provider: AiProvider): AiApi = apiCache.getOrPut(provider) {
         val client = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .build()
         Retrofit.Builder()
-            .baseUrl("https://open.bigmodel.cn/")
+            .baseUrl(provider.baseUrl)
             .client(client)
             .addConverterFactory(GsonConverterFactory.create())
             .build()
@@ -55,8 +57,13 @@ class AiService(private val settingsRepository: SettingsRepository) {
         if (apiKey.isBlank()) {
             return AiResult.Failure(FailureReason.NO_API_KEY)
         }
+        val provider = AiProvider.fromPref(settingsRepository.provider)
         val prompt = PromptBuilder.build(ocrText)
-        val request = ChatRequest(messages = listOf(ChatMessage(role = "user", content = prompt)))
+        val request = ChatRequest(
+            model = provider.model,
+            messages = listOf(ChatMessage(role = "user", content = prompt))
+        )
+        val api = apiFor(provider)
 
         repeat(MAX_ATTEMPTS) { attempt ->
             val response = runCatching { api.chat("Bearer $apiKey", request) }.getOrNull()

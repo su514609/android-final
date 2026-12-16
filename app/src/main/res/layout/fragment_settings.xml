@@ -19,6 +19,20 @@
             android:textSize="@dimen/dimen_text_title"
             android:textStyle="bold" />
 
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/dimen_spacing_small"
+            android:text="@string/settings_provider"
+            android:textColor="@color/color_text_secondary"
+            android:textSize="@dimen/dimen_text_body" />
+
+        <Spinner
+            android:id="@+id/spinner_provider"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/dimen_spacing_small" />
+
         <com.google.android.material.textfield.TextInputLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
