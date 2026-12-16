@@ -23,10 +23,14 @@ import com.cuotiben.app.App
 import com.cuotiben.app.R
 import com.cuotiben.app.ai.AiProvider
 import com.cuotiben.app.databinding.FragmentSettingsBinding
+import com.cuotiben.app.export.ExportService
+import com.cuotiben.app.review.Notifier
 import com.cuotiben.app.review.ReminderScheduler
 import com.cuotiben.app.ui.SubjectAdapter
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** 设置页：API Key、每日提醒时间、科目管理 */
 class SettingsFragment : Fragment() {
@@ -38,6 +42,29 @@ class SettingsFragment : Fragment() {
 
     private val notificationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    private val importLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri == null) return@registerForActivityResult
+            viewLifecycleOwner.lifecycleScope.launch {
+                val content = withContext(Dispatchers.IO) {
+                    runCatching {
+                        requireContext().contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    }.getOrNull()
+                }
+                if (content.isNullOrBlank()) {
+                    Toast.makeText(requireContext(), R.string.import_read_failed, Toast.LENGTH_SHORT).show()
+                    return@launch
+                }
+                val app = requireActivity().application as App
+                val count = ExportService.restoreFromJson(app.questionRepository, content)
+                if (count < 0) {
+                    Toast.makeText(requireContext(), R.string.import_failed, Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(requireContext(), getString(R.string.import_done, count), Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -106,22 +133,71 @@ class SettingsFragment : Fragment() {
             ).show()
         }
 
+        binding.btnTestNotification.setOnClickListener {
+            requestNotificationPermissionIfNeeded()
+            Notifier.showTestNotification(requireContext())
+            Toast.makeText(requireContext(), R.string.settings_notify_test_sent, Toast.LENGTH_SHORT).show()
+        }
+
         subjectAdapter = SubjectAdapter(onDelete = { subject ->
-            AlertDialog.Builder(requireContext())
-                .setTitle(R.string.delete)
-                .setMessage(R.string.settings_subject_delete_confirm)
-                .setPositiveButton(R.string.delete) { _, _ ->
-                    viewLifecycleOwner.lifecycleScope.launch {
-                        app.questionRepository.removeSubject(subject)
-                        loadSubjects()
-                    }
+            viewLifecycleOwner.lifecycleScope.launch {
+                val count = app.questionRepository.countBySubject(subject.name)
+                val message = if (count > 0) {
+                    getString(R.string.settings_subject_delete_with_count, subject.name, count)
+                } else {
+                    getString(R.string.settings_subject_delete_confirm)
                 }
-                .setNegativeButton(R.string.cancel, null)
-                .show()
+                AlertDialog.Builder(requireContext())
+                    .setTitle(R.string.delete)
+                    .setMessage(message)
+                    .setPositiveButton(R.string.delete) { _, _ ->
+                        viewLifecycleOwner.lifecycleScope.launch {
+                            app.questionRepository.removeSubject(subject)
+                            loadSubjects()
+                        }
+                    }
+                    .setNegativeButton(R.string.cancel, null)
+                    .show()
+            }
         })
         binding.rvSubjectList.layoutManager = LinearLayoutManager(requireContext())
         binding.rvSubjectList.adapter = subjectAdapter
         binding.btnAddSubject.setOnClickListener { showAddSubjectDialog() }
+
+        binding.btnExportText.setOnClickListener {
+            viewLifecycleOwner.lifecycleScope.launch {
+                val file = ExportService.exportText(requireContext(), app.questionRepository)
+                if (file == null) {
+                    Toast.makeText(requireContext(), R.string.export_empty, Toast.LENGTH_SHORT).show()
+                } else {
+                    ExportService.shareFile(
+                        requireContext(), file, "text/plain", getString(R.string.export_chooser_text)
+                    )
+                }
+            }
+        }
+        binding.btnExportJson.setOnClickListener {
+            viewLifecycleOwner.lifecycleScope.launch {
+                val file = ExportService.exportJson(requireContext(), app.questionRepository)
+                if (file == null) {
+                    Toast.makeText(requireContext(), R.string.export_empty, Toast.LENGTH_SHORT).show()
+                } else {
+                    ExportService.shareFile(
+                        requireContext(), file, "application/json", getString(R.string.export_chooser_json)
+                    )
+                }
+            }
+        }
+        binding.btnImportJson.setOnClickListener {
+            AlertDialog.Builder(requireContext())
+                .setTitle(R.string.import_confirm_title)
+                .setMessage(R.string.import_confirm_message)
+                .setPositiveButton(R.string.import_confirm_ok) { _, _ ->
+                    importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain"))
+                }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
+        }
     }
 
     override fun onResume() {

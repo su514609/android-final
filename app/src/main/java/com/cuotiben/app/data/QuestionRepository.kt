@@ -16,6 +16,9 @@ interface QuestionRepository {
 
     suspend fun getById(id: Long): Question?
 
+    /** 覆盖式更新错题全部字段（编辑模式使用） */
+    suspend fun update(q: Question)
+
     suspend fun delete(q: Question)
 
     /** 组合查询：关键词 / 科目 / 知识点，空值表示不过滤 */
@@ -37,4 +40,7 @@ interface QuestionRepository {
     suspend fun addSubject(name: String): Boolean
 
     suspend fun removeSubject(s: Subject)
+
+    /** 某科目下关联的错题数量 */
+    suspend fun countBySubject(subject: String): Int
 }

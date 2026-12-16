@@ -14,7 +14,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** DAO / Repository 增删改查仪器测试（内存数据库，覆盖开发规约第 11 节要求） */
+/** DAO / Repository 增删改查仪器测试（内存数据库，覆盖 DAO 增删改查要求） */
 @RunWith(AndroidJUnit4::class)
 class QuestionDaoTest {
 

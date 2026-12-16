@@ -35,6 +35,9 @@ interface QuestionDao {
     @Query("SELECT COUNT(*) FROM question WHERE status = :status")
     suspend fun countByStatus(status: String): Int
 
+    @Query("SELECT COUNT(*) FROM question WHERE subject = :subject")
+    suspend fun countBySubject(subject: String): Int
+
     @Query("SELECT * FROM question WHERE subject = :subject ORDER BY createdAt DESC")
     suspend fun getBySubject(subject: String): List<Question>
 

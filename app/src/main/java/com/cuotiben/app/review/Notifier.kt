@@ -19,7 +19,7 @@ object Notifier {
     private const val CHANNEL_ID = "review_reminder"
     private const val NOTIFICATION_ID = 1001
 
-    // 用组件名构造跳转 Intent，避免 review 包反向依赖 ui 包（开发规约 3.2 依赖方向）
+    // 用组件名构造跳转 Intent，避免 review 包反向依赖 ui 包（依赖方向约束）
     private const val REVIEW_ACTIVITY_CLASS = "com.cuotiben.app.ui.review.ReviewActivity"
 
     private fun createChannel(context: Context) {
@@ -53,6 +53,20 @@ object Notifier {
             .setContentTitle(context.getString(R.string.notify_title))
             .setContentText(context.getString(R.string.notify_content, dueCount))
             .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .build()
+        runCatching {
+            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+        }
+    }
+
+    /** 设置页"发送测试通知"用：立即验证渠道与权限链路 */
+    fun showTestNotification(context: Context) {
+        createChannel(context)
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.notify_title))
+            .setContentText(context.getString(R.string.notify_test_content))
             .setAutoCancel(true)
             .build()
         runCatching {

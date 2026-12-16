@@ -2,6 +2,8 @@ package com.cuotiben.app.ui.confirm
 
 import android.content.Intent
 import android.os.Bundle
+import android.widget.ArrayAdapter
+import android.widget.Spinner
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -101,12 +103,38 @@ class OcrConfirmActivity : AppCompatActivity() {
             analysis.answer,
             analysis.analysis
         )
-        AlertDialog.Builder(this)
-            .setTitle(R.string.ai_result_title)
-            .setMessage(message)
-            .setPositiveButton(R.string.ai_result_save) { _, _ -> saveAndGo(analysis) }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+        val app = application as App
+        lifecycleScope.launch {
+            val defaultSubject = getString(R.string.subject_default)
+            val aiSubject = analysis.subject.ifBlank { defaultSubject }
+            val newEntryLabel = getString(R.string.ai_subject_new, aiSubject)
+
+            val subjects = app.questionRepository.allSubjects().map { it.name }.toMutableList()
+            if (subjects.none { it == aiSubject }) {
+                subjects.add(if (subjects.isEmpty() && aiSubject == defaultSubject) defaultSubject else newEntryLabel)
+            }
+            if (subjects.isEmpty()) subjects.add(defaultSubject)
+
+            val picker = layoutInflater.inflate(R.layout.dialog_subject_picker, null)
+            val spinner = picker.findViewById<Spinner>(R.id.sp_subject)
+            spinner.adapter = ArrayAdapter(
+                this@OcrConfirmActivity, android.R.layout.simple_spinner_item, subjects
+            ).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+            spinner.setSelection(
+                subjects.indexOfFirst { it == aiSubject || it == newEntryLabel }.coerceAtLeast(0)
+            )
+
+            AlertDialog.Builder(this@OcrConfirmActivity)
+                .setTitle(R.string.ai_result_title)
+                .setMessage(message)
+                .setView(picker)
+                .setPositiveButton(R.string.ai_result_save) { _, _ ->
+                    val chosen = subjects[spinner.selectedItemPosition]
+                    saveAndGo(analysis, if (chosen == newEntryLabel) aiSubject else chosen)
+                }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
+        }
     }
 
     private fun showFailureDialog(reason: FailureReason, ocrText: String) {
@@ -143,7 +171,7 @@ class OcrConfirmActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun saveAndGo(analysis: AiAnalysis) {
+    private fun saveAndGo(analysis: AiAnalysis, subject: String = analysis.subject) {
         val app = application as App
         val now = System.currentTimeMillis()
         val question = Question(
@@ -152,7 +180,7 @@ class OcrConfirmActivity : AppCompatActivity() {
             answer = analysis.answer,
             analysis = analysis.analysis,
             knowledgePoints = analysis.knowledgePoints.joinToString(","),
-            subject = analysis.subject,
+            subject = subject,
             difficulty = analysis.difficulty,
             dueDate = DateUtils.startOfToday(),
             createdAt = now

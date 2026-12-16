@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="?attr/dialogPreferredPadding"
+    android:paddingTop="@dimen/dimen_spacing_small"
+    android:paddingEnd="?attr/dialogPreferredPadding">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/ai_subject_label"
+        android:textColor="@color/color_text_secondary"
+        android:textSize="@dimen/dimen_text_body" />
+
+    <Spinner
+        android:id="@+id/sp_subject"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/dimen_spacing_normal"
+        android:layout_weight="1" />
+</LinearLayout>

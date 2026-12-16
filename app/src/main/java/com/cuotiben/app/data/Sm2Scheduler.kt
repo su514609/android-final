@@ -1,5 +1,6 @@
 package com.cuotiben.app.data
 
+import java.util.Calendar
 import kotlin.math.round
 
 /**
@@ -9,7 +10,9 @@ import kotlin.math.round
  * - rating < 3：连续答对次数清零，间隔重置为 1 天；
  * - 否则：更新难度因子（下限 1.3），连续答对次数 +1，
  *   间隔依次为 1 天 → 6 天 → round(旧间隔 × 新难度因子)；
- * - 复习间隔达到 21 天判定为"已掌握"。
+ * - 复习间隔达到 21 天判定为"已掌握"；
+ * - 到期日统一归一化到复习当天 0 点 + 间隔天数，保证晚间复习的题目
+ *   也能落在次日每日提醒的检查窗口内。
  */
 object Sm2Scheduler {
 
@@ -27,12 +30,13 @@ object Sm2Scheduler {
         require(rating == RATING_AGAIN || rating == RATING_FUZZY || rating == RATING_EASY) {
             "rating 必须为 1、3、5，实际为 $rating"
         }
+        val baseDay = startOfDay(reviewedAt)
         return if (rating < 3) {
             q.copy(
                 repetitions = 0,
                 interval = 1,
                 easeFactor = maxOf(MIN_EASE_FACTOR, q.easeFactor),
-                dueDate = reviewedAt + DAY_MILLIS,
+                dueDate = baseDay + DAY_MILLIS,
                 lastReviewedAt = reviewedAt,
                 status = Question.STATUS_LEARNING
             )
@@ -51,7 +55,7 @@ object Sm2Scheduler {
                 repetitions = repetitions,
                 interval = interval,
                 easeFactor = newEaseFactor,
-                dueDate = reviewedAt + interval * DAY_MILLIS,
+                dueDate = baseDay + interval * DAY_MILLIS,
                 lastReviewedAt = reviewedAt,
                 status = if (interval >= MASTERED_INTERVAL_DAYS) {
                     Question.STATUS_MASTERED
@@ -60,5 +64,16 @@ object Sm2Scheduler {
                 }
             )
         }
+    }
+
+    private fun startOfDay(millis: Long): Long {
+        val cal = Calendar.getInstance().apply {
+            timeInMillis = millis
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        return cal.timeInMillis
     }
 }

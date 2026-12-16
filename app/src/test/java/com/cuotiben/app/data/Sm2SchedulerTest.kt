@@ -1,5 +1,6 @@
 package com.cuotiben.app.data
 
+import java.util.Calendar
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -9,6 +10,17 @@ class Sm2SchedulerTest {
     private val reviewedAt = 1_000_000_000_000L
     private val dayMillis = 24L * 60 * 60 * 1000
 
+    private fun startOfDay(millis: Long): Long {
+        val cal = Calendar.getInstance().apply {
+            timeInMillis = millis
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        return cal.timeInMillis
+    }
+
     @Test
     fun `连续答对时复习间隔为 1、6、17 天`() {
         var q = Question()
@@ -16,7 +28,7 @@ class Sm2SchedulerTest {
         q = Sm2Scheduler.update(q, Sm2Scheduler.RATING_EASY, reviewedAt)
         assertEquals(1, q.repetitions)
         assertEquals(1, q.interval)
-        assertEquals(reviewedAt + 1 * dayMillis, q.dueDate)
+        assertEquals(startOfDay(reviewedAt) + 1 * dayMillis, q.dueDate)
 
         q = Sm2Scheduler.update(q, Sm2Scheduler.RATING_EASY, reviewedAt)
         assertEquals(2, q.repetitions)
@@ -35,8 +47,18 @@ class Sm2SchedulerTest {
 
         assertEquals(0, q.repetitions)
         assertEquals(1, q.interval)
-        assertEquals(reviewedAt + dayMillis, q.dueDate)
+        assertEquals(startOfDay(reviewedAt) + dayMillis, q.dueDate)
         assertEquals(Question.STATUS_LEARNING, q.status)
+    }
+
+    @Test
+    fun `晚间复习的到期日归一化到当天 0 点`() {
+        val evening = startOfDay(reviewedAt) + 22L * 60 * 60 * 1000 + 45L * 60 * 1000
+        val q = Question()
+
+        val result = Sm2Scheduler.update(q, Sm2Scheduler.RATING_AGAIN, evening)
+
+        assertEquals(startOfDay(evening) + dayMillis, result.dueDate)
     }
 
     @Test

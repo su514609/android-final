@@ -35,6 +35,13 @@ class QuestionRepositoryImpl(private val database: AppDatabase) : QuestionReposi
 
     override suspend fun getById(id: Long): Question? = questionDao.getById(id)
 
+    override suspend fun update(q: Question) {
+        if (q.subject.isNotBlank()) {
+            subjectDao.insert(Subject(name = q.subject))
+        }
+        questionDao.update(q)
+    }
+
     override suspend fun delete(q: Question) {
         database.withTransaction {
             reviewLogDao.deleteByQuestionId(q.id)
@@ -81,4 +88,6 @@ class QuestionRepositoryImpl(private val database: AppDatabase) : QuestionReposi
     }
 
     override suspend fun removeSubject(s: Subject) = subjectDao.deleteById(s.id)
+
+    override suspend fun countBySubject(subject: String): Int = questionDao.countBySubject(subject)
 }

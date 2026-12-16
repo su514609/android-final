@@ -11,6 +11,7 @@
         android:padding="@dimen/dimen_spacing_normal">
 
         <TextView
+            android:id="@+id/tv_title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/manual_fill_title"
@@ -44,6 +45,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/dimen_spacing_small"
+            android:completionThreshold="1"
             android:hint="@string/manual_subject"
             android:importantForAutofill="no"
             android:inputType="text"

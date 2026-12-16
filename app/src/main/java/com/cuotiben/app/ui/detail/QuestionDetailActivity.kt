@@ -10,6 +10,7 @@ import com.cuotiben.app.App
 import com.cuotiben.app.R
 import com.cuotiben.app.databinding.ActivityQuestionDetailBinding
 import com.cuotiben.app.review.DateUtils
+import com.cuotiben.app.ui.fallback.ManualFallbackActivity
 import com.cuotiben.app.ui.review.ReviewActivity
 import java.io.File
 import kotlinx.coroutines.launch
@@ -18,18 +19,24 @@ import kotlinx.coroutines.launch
 class QuestionDetailActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityQuestionDetailBinding
+    private var questionId = -1L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityQuestionDetailBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        val questionId = intent.getLongExtra(EXTRA_QUESTION_ID, -1L)
+        questionId = intent.getLongExtra(EXTRA_QUESTION_ID, -1L)
         if (questionId <= 0) {
             finish()
-            return
         }
-        loadQuestion(questionId)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (questionId > 0) {
+            loadQuestion(questionId)
+        }
     }
 
     private fun loadQuestion(questionId: Long) {
@@ -53,6 +60,13 @@ class QuestionDetailActivity : AppCompatActivity() {
                 Glide.with(this@QuestionDetailActivity).load(File(q.imagePath)).into(binding.ivQuestionImage)
             } else {
                 binding.ivQuestionImage.visibility = View.GONE
+            }
+
+            binding.btnEdit.setOnClickListener {
+                startActivity(
+                    Intent(this@QuestionDetailActivity, ManualFallbackActivity::class.java)
+                        .putExtra(ManualFallbackActivity.EXTRA_QUESTION_ID, q.id)
+                )
             }
 
             binding.btnReviewNow.setOnClickListener {

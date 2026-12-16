@@ -124,10 +124,18 @@
             android:textSize="@dimen/dimen_text_caption" />
 
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_review_now"
+            android:id="@+id/btn_edit"
+            style="?attr/materialButtonOutlinedStyle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/dimen_spacing_large"
+            android:text="@string/detail_edit" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_review_now"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/dimen_spacing_small"
             android:text="@string/detail_review_now" />
     </LinearLayout>
 </ScrollView>

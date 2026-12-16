@@ -16,28 +16,21 @@ import com.cuotiben.app.ui.detail.QuestionDetailActivity
 import java.io.File
 import kotlinx.coroutines.launch
 
-/** AI 解析失败兜底页：手动填写科目、知识点、答案、解析 */
+/** AI 解析失败兜底页：手动填写科目、知识点、答案、解析；传入 EXTRA_QUESTION_ID 时为编辑模式 */
 class ManualFallbackActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityManualFallbackBinding
     private lateinit var imagePath: String
+    private var editQuestionId = -1L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityManualFallbackBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        imagePath = intent.getStringExtra(EXTRA_IMAGE_PATH).orEmpty()
-        val ocrText = intent.getStringExtra(EXTRA_OCR_TEXT).orEmpty()
-        binding.etOcrText.setText(ocrText)
-        if (imagePath.isNotBlank() && File(imagePath).exists()) {
-            Glide.with(this).load(File(imagePath)).into(binding.ivQuestionImage)
-        } else {
-            binding.ivQuestionImage.setImageResource(R.drawable.ic_image)
-        }
+        editQuestionId = intent.getLongExtra(EXTRA_QUESTION_ID, -1L)
 
         binding.seekbarDifficulty.max = 4
-        binding.seekbarDifficulty.progress = 2
         updateDifficultyLabel()
         binding.seekbarDifficulty.setOnSeekBarChangeListener(
             object : android.widget.SeekBar.OnSeekBarChangeListener {
@@ -51,6 +44,43 @@ class ManualFallbackActivity : AppCompatActivity() {
 
         loadSubjects()
         binding.btnSave.setOnClickListener { save() }
+
+        if (editQuestionId > 0) {
+            binding.tvTitle.setText(R.string.manual_edit_title)
+            loadQuestionForEdit()
+        } else {
+            imagePath = intent.getStringExtra(EXTRA_IMAGE_PATH).orEmpty()
+            val ocrText = intent.getStringExtra(EXTRA_OCR_TEXT).orEmpty()
+            binding.etOcrText.setText(ocrText)
+            binding.seekbarDifficulty.progress = 2
+            showImage(imagePath)
+        }
+    }
+
+    private fun loadQuestionForEdit() {
+        val app = application as App
+        lifecycleScope.launch {
+            val q = app.questionRepository.getById(editQuestionId) ?: run {
+                finish()
+                return@launch
+            }
+            imagePath = q.imagePath
+            binding.etOcrText.setText(q.ocrText)
+            binding.etSubject.setText(q.subject)
+            binding.etKnowledgePoints.setText(q.knowledgePoints)
+            binding.etAnswer.setText(q.answer)
+            binding.etAnalysis.setText(q.analysis)
+            binding.seekbarDifficulty.progress = (q.difficulty - 1).coerceIn(0, 4)
+            showImage(imagePath)
+        }
+    }
+
+    private fun showImage(path: String) {
+        if (path.isNotBlank() && File(path).exists()) {
+            Glide.with(this).load(File(path)).into(binding.ivQuestionImage)
+        } else {
+            binding.ivQuestionImage.setImageResource(R.drawable.ic_image)
+        }
     }
 
     private fun updateDifficultyLabel() {
@@ -76,15 +106,42 @@ class ManualFallbackActivity : AppCompatActivity() {
             return
         }
         val app = application as App
+        val ocrText = binding.etOcrText.text?.toString()?.trim().orEmpty()
+        val answer = binding.etAnswer.text?.toString()?.trim().orEmpty()
+        val analysis = binding.etAnalysis.text?.toString()?.trim().orEmpty()
+        val difficulty = binding.seekbarDifficulty.progress + 1
+
+        if (editQuestionId > 0) {
+            lifecycleScope.launch {
+                val existing = app.questionRepository.getById(editQuestionId) ?: run {
+                    finish()
+                    return@launch
+                }
+                app.questionRepository.update(
+                    existing.copy(
+                        ocrText = ocrText,
+                        answer = answer,
+                        analysis = analysis,
+                        knowledgePoints = knowledgePoints,
+                        subject = subject,
+                        difficulty = difficulty
+                    )
+                )
+                Toast.makeText(this@ManualFallbackActivity, R.string.manual_saved, Toast.LENGTH_SHORT).show()
+                finish()
+            }
+            return
+        }
+
         val now = System.currentTimeMillis()
         val question = Question(
             imagePath = imagePath,
-            ocrText = binding.etOcrText.text?.toString()?.trim().orEmpty(),
-            answer = binding.etAnswer.text?.toString()?.trim().orEmpty(),
-            analysis = binding.etAnalysis.text?.toString()?.trim().orEmpty(),
+            ocrText = ocrText,
+            answer = answer,
+            analysis = analysis,
             knowledgePoints = knowledgePoints,
             subject = subject,
-            difficulty = binding.seekbarDifficulty.progress + 1,
+            difficulty = difficulty,
             dueDate = DateUtils.startOfToday(),
             createdAt = now
         )
@@ -101,5 +158,6 @@ class ManualFallbackActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_IMAGE_PATH = "extra_image_path"
         const val EXTRA_OCR_TEXT = "extra_ocr_text"
+        const val EXTRA_QUESTION_ID = "extra_question_id"
     }
 }

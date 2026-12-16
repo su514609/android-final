@@ -110,6 +110,22 @@
                 android:text="@string/settings_set_time" />
         </LinearLayout>
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_test_notification"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/dimen_spacing_small"
+            android:text="@string/settings_send_test_notification" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/dimen_spacing_small"
+            android:text="@string/settings_background_hint"
+            android:textColor="@color/color_text_secondary"
+            android:textSize="@dimen/dimen_text_caption" />
+
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
@@ -150,5 +166,52 @@
             android:textColor="@color/color_text_secondary"
             android:textSize="@dimen/dimen_text_caption"
             android:visibility="gone" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="@dimen/dimen_spacing_large"
+            android:background="@color/color_divider" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/dimen_spacing_normal"
+            android:text="@string/settings_export_share"
+            android:textColor="@color/color_text_primary"
+            android:textSize="@dimen/dimen_text_title"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/dimen_spacing_small"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_export_text"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/settings_export_text" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_export_json"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/dimen_spacing_small"
+                android:layout_weight="1"
+                android:text="@string/settings_export_json" />
+        </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_import_json"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/dimen_spacing_small"
+            android:text="@string/settings_import_json" />
     </LinearLayout>
 </ScrollView>
