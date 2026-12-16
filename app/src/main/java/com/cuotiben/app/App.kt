@@ -28,7 +28,7 @@ class App : Application() {
         database = Room.databaseBuilder(this, AppDatabase::class.java, "cuotiben.db").build()
         questionRepository = QuestionRepositoryImpl(database)
         settingsRepository = SettingsRepository(this)
-        ocrRecognizer = OcrRecognizer(this)
+        ocrRecognizer = OcrRecognizer()
         aiService = AiService(settingsRepository)
         if (settingsRepository.reminderEnabled) {
             ReminderScheduler.schedule(this, settingsRepository, replace = false)

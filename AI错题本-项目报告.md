@@ -124,6 +124,7 @@
 - **CameraActivity**：CameraX 预览 + 拍摄，拍摄后跳转 OCR 确认页；相册按钮走系统 Photo Picker。
 - **ImageStorage**：图片统一保存到 `filesDir/images/q_<时间戳>.jpg`，相册图片复制进内部目录，删除错题时同步删除。
 - **OcrRecognizer**：对外只暴露冻结接口 `suspend fun recognize(imagePath: String): String`，内部用 ML Kit 中文识别器 + 协程封装回调。
+- **OcrPreprocessor**：识别前预处理——按 EXIF 摆正方向、最长边降采样至 1600px（缓解摩尔纹）、灰度化 + 直方图对比度拉伸，提升屏幕拍照与低对比度纸张的识别率。
 - **OcrConfirmActivity**：识别文字可编辑 → 确认入库 → 调 AI 解析 → 结果对话框确认保存。
 
 ### 5.2 AI 解析（ai 包）
