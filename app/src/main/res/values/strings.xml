@@ -60,7 +60,7 @@
     <string name="ai_go_settings">去设置</string>
     <string name="ai_fail_api_error">AI 接口返回错误，请检查 API Key 与额度后重试</string>
     <string name="ai_fail_network">AI 解析失败：网络异常或内容无法解析，可重试或手动填写</string>
-    <string name="ai_result_content">知识点：%1$s\n难度：%2$d / 5\n\n答案：%3$s\n\n解析：%4$s</string>
+    <string name="ai_result_content">题型：%1$s · 知识点：%2$s\n难度：%3$d / 5\n\n答案：%4$s\n\n解析：%5$s</string>
     <string name="ai_subject_label">科目</string>
     <string name="ai_subject_new">新建科目：%1$s</string>
     <string name="subject_default">未分类</string>
@@ -104,7 +104,51 @@
     <string name="review_empty">今日没有到期的错题，明天再来吧</string>
     <string name="review_done">今日复习完成，继续保持！</string>
     <string name="review_finish">完成</string>
+    <string name="review_prev">上一题</string>
+    <string name="review_next">下一题</string>
+    <string name="review_rate_required">请先自评后再进入下一题</string>
     <string name="review_kp_subject_format">%1$s · %2$s</string>
+    <string name="review_requeue_tag">重练</string>
+    <string name="review_judge_hint">判断下面的说法是否正确</string>
+    <string name="review_judge_true">正确</string>
+    <string name="review_judge_false">错误</string>
+    <string name="review_judge_result_correct">回答正确</string>
+    <string name="review_judge_result_wrong">回答错误</string>
+    <string name="review_short_answer_hint">简答题：先自己组织答案，再对照参考答案</string>
+    <string name="review_my_answer_hint">我的答案（可选）</string>
+    <string name="review_my_answer_format">我的答案：%1$s</string>
+    <string name="review_variant">AI 出一道相似题</string>
+    <string name="review_variant_loading">正在生成相似题…</string>
+    <string name="review_variant_title">AI 变式题</string>
+    <string name="review_variant_show_answer">看答案</string>
+    <string name="review_variant_answer_format">答案：%1$s\n\n解析：%2$s</string>
+    <string name="review_variant_failed">变式题生成失败，请检查 API Key 与网络后重试</string>
+    <string name="close">关闭</string>
+
+    <!-- 复习范围选择 -->
+    <string name="review_scope_title">选择复习范围</string>
+    <string name="review_scope_due">今日到期（%1$d 题）</string>
+    <string name="review_scope_unmastered">全部未掌握（%1$d 题）</string>
+    <string name="review_scope_random">随机抽题</string>
+    <string name="review_scope_count">抽取数量</string>
+    <string name="review_scope_start">开始复习</string>
+
+    <!-- 复习总结 -->
+    <string name="summary_title">复习完成</string>
+    <string name="summary_count_format">本次复习 %1$d 题，其中 %2$d 题经重练通过</string>
+    <string name="summary_time_format">用时 %1$02d:%2$02d</string>
+    <string name="summary_rating_format">不会 %1$d · 模糊 %2$d · 会 %3$d</string>
+    <string name="summary_list_title">本次复习的题目</string>
+    <string name="summary_item_format">%1$s · %2$s</string>
+
+    <!-- 题型 -->
+    <string name="question_type">题型</string>
+    <string name="question_type_format">题型：%1$s</string>
+    <string-array name="question_types">
+        <item>选择题</item>
+        <item>判断题</item>
+        <item>简答题</item>
+    </string-array>
 
     <!-- 统计 -->
     <string name="stats_kp_distribution">知识点分布</string>

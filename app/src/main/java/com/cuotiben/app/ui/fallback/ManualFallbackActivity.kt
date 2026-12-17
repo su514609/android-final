@@ -23,6 +23,7 @@ class ManualFallbackActivity : AppCompatActivity() {
     private lateinit var binding: ActivityManualFallbackBinding
     private lateinit var imagePath: String
     private var editQuestionId = -1L
+    private lateinit var questionTypes: List<String>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,6 +44,11 @@ class ManualFallbackActivity : AppCompatActivity() {
                 override fun onStopTrackingTouch(seekBar: android.widget.SeekBar?) = Unit
             }
         )
+
+        questionTypes = resources.getStringArray(R.array.question_types).toList()
+        binding.spQuestionType.adapter = ArrayAdapter(
+            this, android.R.layout.simple_spinner_item, questionTypes
+        ).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
 
         loadSubjects()
         binding.btnSave.setOnClickListener { save() }
@@ -72,6 +78,7 @@ class ManualFallbackActivity : AppCompatActivity() {
             binding.etKnowledgePoints.setText(q.knowledgePoints)
             binding.etAnswer.setText(q.answer)
             binding.etAnalysis.setText(q.analysis)
+            binding.spQuestionType.setSelection(questionTypes.indexOf(q.questionType).coerceAtLeast(0))
             binding.seekbarDifficulty.progress = (q.difficulty - 1).coerceIn(0, 4)
             showImage(imagePath)
         }
@@ -112,6 +119,7 @@ class ManualFallbackActivity : AppCompatActivity() {
         val answer = binding.etAnswer.text?.toString()?.trim().orEmpty()
         val analysis = binding.etAnalysis.text?.toString()?.trim().orEmpty()
         val difficulty = binding.seekbarDifficulty.progress + 1
+        val questionType = questionTypes[binding.spQuestionType.selectedItemPosition]
 
         if (editQuestionId > 0) {
             lifecycleScope.launch {
@@ -122,6 +130,7 @@ class ManualFallbackActivity : AppCompatActivity() {
                 app.questionRepository.update(
                     existing.copy(
                         ocrText = ocrText,
+                        questionType = questionType,
                         answer = answer,
                         analysis = analysis,
                         knowledgePoints = knowledgePoints,
@@ -139,6 +148,7 @@ class ManualFallbackActivity : AppCompatActivity() {
         val question = Question(
             imagePath = imagePath,
             ocrText = ocrText,
+            questionType = questionType,
             answer = answer,
             analysis = analysis,
             knowledgePoints = knowledgePoints,

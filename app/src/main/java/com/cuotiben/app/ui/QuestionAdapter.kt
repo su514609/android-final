@@ -37,7 +37,9 @@ class QuestionAdapter(
         RecyclerView.ViewHolder(binding.root) {
 
         fun bind(q: Question) {
-            binding.tvSubject.text = q.subject
+            binding.tvSubject.text = binding.root.context.getString(
+                R.string.summary_item_format, q.subject, q.questionType
+            )
             binding.tvQuestionText.text = q.ocrText
             binding.tvKnowledgePoints.text = q.knowledgePoints
             val today = DateUtils.startOfToday()

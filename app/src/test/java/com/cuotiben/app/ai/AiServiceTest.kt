@@ -1,5 +1,6 @@
 package com.cuotiben.app.ai
 
+import com.cuotiben.app.data.Question
 import com.google.gson.Gson
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
@@ -48,15 +49,58 @@ class AiServiceTest {
     @Test
     fun `正常 JSON 解析成功且字段规范化`() = runBlocking {
         enqueueAnalysis(
-            """{"question":"q","answer":"a","analysis":"x","knowledgePoints":["递归"," 递归 ","栈"],"difficulty":9,"subject":"数据结构"}"""
+            """{"question":"q","answer":"a","analysis":"x","knowledgePoints":["递归"," 递归 ","栈"],"difficulty":9,"subject":"数据结构","questionType":"判断题"}"""
         )
         val result = service.analyze("题干")
         assertTrue(result is AiResult.Success)
-        val analysis = (result as AiResult.Success).analysis
+        val analysis = (result as AiResult.Success).data
         assertEquals("数据结构", analysis.subject)
         assertEquals(listOf("递归", "栈"), analysis.knowledgePoints)
         assertEquals(5, analysis.difficulty)
         assertEquals("a", analysis.answer)
+        assertEquals("判断题", analysis.questionType)
+    }
+
+    @Test
+    fun `题型缺失或不在枚举内时回退为选择题`() = runBlocking {
+        enqueueAnalysis(
+            """{"question":"q","answer":"a","analysis":"x","knowledgePoints":["栈"],"difficulty":3,"subject":"数据结构","questionType":"填空题"}"""
+        )
+        assertEquals("选择题", (service.analyze("题干") as AiResult.Success).data.questionType)
+
+        enqueueAnalysis(
+            """{"question":"q","answer":"a","analysis":"x","knowledgePoints":["栈"],"difficulty":3,"subject":"数据结构"}"""
+        )
+        assertEquals("选择题", (service.analyze("题干") as AiResult.Success).data.questionType)
+    }
+
+    @Test
+    fun `变式题按原题生成并可解析`() = runBlocking {
+        enqueueAnalysis("""{"question":"变式题干","answer":"正确","analysis":"解析"}""")
+        val original = Question(
+            ocrText = "栈是先进先出的线性结构",
+            questionType = Question.TYPE_JUDGE,
+            answer = "错误",
+            analysis = "栈是先进后出",
+            knowledgePoints = "栈",
+            subject = "数据结构"
+        )
+        val result = service.generateVariant(original)
+        assertTrue(result is AiResult.Success)
+        assertEquals("变式题干", (result as AiResult.Success).data.question)
+        assertEquals("正确", result.data.answer)
+
+        val body = server.takeRequest().body.readUtf8()
+        assertTrue(body.contains("栈是先进先出的线性结构"))
+        assertTrue(body.contains("判断题"))
+    }
+
+    @Test
+    fun `变式题内容无法解析时返回失败`() = runBlocking {
+        repeat(3) { enqueueAnalysis("抱歉，我无法完成这个请求。") }
+        val result = service.generateVariant(Question(ocrText = "题干"))
+        assertEquals(AiResult.Failure(FailureReason.NETWORK_OR_PARSE), result)
+        assertEquals(3, server.requestCount)
     }
 
     @Test
@@ -66,7 +110,7 @@ class AiServiceTest {
         )
         val result = service.analyze("题干")
         assertTrue(result is AiResult.Success)
-        assertEquals(listOf("TCP"), (result as AiResult.Success).analysis.knowledgePoints)
+        assertEquals(listOf("TCP"), (result as AiResult.Success).data.knowledgePoints)
     }
 
     @Test
@@ -76,7 +120,7 @@ class AiServiceTest {
         )
         val result = service.analyze("题干")
         assertTrue(result is AiResult.Success)
-        assertEquals("网络", (result as AiResult.Success).analysis.subject)
+        assertEquals("网络", (result as AiResult.Success).data.subject)
     }
 
     @Test

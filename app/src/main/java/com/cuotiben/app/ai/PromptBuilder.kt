@@ -1,5 +1,7 @@
 package com.cuotiben.app.ai
 
+import com.cuotiben.app.data.Question
+
 /** Prompt 模板：要求大模型严格返回 JSON */
 object PromptBuilder {
 
@@ -7,7 +9,8 @@ object PromptBuilder {
         你是一个错题整理助手。下面是一道题目的文字内容，请整理后严格按 JSON 返回：
         {
           "question": "整理后的题干",
-          "answer": "参考答案",
+          "questionType": "题型，只能是 选择题、判断题、简答题 三者之一",
+          "answer": "参考答案（判断题只能回答 正确 或 错误）",
           "analysis": "解题思路和详细解析",
           "knowledgePoints": ["知识点1", "知识点2"],
           "difficulty": 3,
@@ -17,5 +20,23 @@ object PromptBuilder {
 
         题目内容：
         $ocrText
+    """.trimIndent()
+
+    fun buildVariant(q: Question): String = """
+        你是一位出题老师。下面是一道学生做错的题目，请围绕相同知识点出一道难度相近、但情境、数值或表述不同的变式题，题型保持为「${q.questionType}」，严格按 JSON 返回：
+        {
+          "question": "变式题干",
+          "answer": "参考答案（判断题只能回答 正确 或 错误）",
+          "analysis": "解题思路和详细解析"
+        }
+        只输出 JSON，不要输出任何其他文字。
+
+        原题科目：${q.subject}
+        原题知识点：${q.knowledgePoints}
+        原题题干：
+        ${q.ocrText}
+
+        原题答案：${q.answer}
+        原题解析：${q.analysis}
     """.trimIndent()
 }

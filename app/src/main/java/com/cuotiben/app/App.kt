@@ -27,7 +27,7 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         database = Room.databaseBuilder(this, AppDatabase::class.java, "cuotiben.db")
-            .addMigrations(AppDatabase.MIGRATION_1_2)
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3)
             .build()
         questionRepository = QuestionRepositoryImpl(database)
         settingsRepository = SettingsRepository(this)

@@ -1,32 +1,60 @@
 package com.cuotiben.app.ui.review
 
+import android.content.res.ColorStateList
 import android.content.Intent
 import android.os.Bundle
+import android.view.LayoutInflater
 import android.view.View
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.bumptech.glide.Glide
 import com.cuotiben.app.App
 import com.cuotiben.app.R
+import com.cuotiben.app.ai.AiResult
+import com.cuotiben.app.ai.FailureReason
+import com.cuotiben.app.ai.VariantQuestion
 import com.cuotiben.app.data.Question
-import com.cuotiben.app.databinding.ActivityReviewBinding
-import com.cuotiben.app.review.DateUtils
 import com.cuotiben.app.data.Sm2Scheduler
+import com.cuotiben.app.databinding.ActivityReviewBinding
+import com.cuotiben.app.databinding.ItemReviewSummaryBinding
+import com.cuotiben.app.review.DateUtils
 import com.cuotiben.app.ui.addSystemBarsPadding
+import com.google.android.material.button.MaterialButton
 import java.io.File
 import kotlinx.coroutines.launch
 
 /**
- * 复习模式页：逐题出题 → 显示答案 → 自评（不会/模糊/会）→ SM-2 更新 → 下一题。
- * 可通过 EXTRA_QUESTION_ID 指定单题复习。
+ * 复习模式页：按范围组装队列 → 逐题出题 → 显示答案 → 自评（不会/模糊/会）→ SM-2 更新。
+ * 自评只记录并高亮当前题，不自动换题；通过「上一题/下一题」按钮手动切换，
+ * 回看已答题可直接改评，改评按复习前快照重算并替换本次复习记录。
+ * 每题只有首次评分计入 SM-2；评「不会」的题会在本次队列稍后重新出现（最多重练 2 次），
+ * 重练轮次只决定是否继续重练，不改写复习计划。队列结束后显示总结页。
+ * 可通过 EXTRA_QUESTION_ID 指定单题、EXTRA_KNOWLEDGE_POINT 指定知识点，
+ * 或 EXTRA_SCOPE / EXTRA_SUBJECT / EXTRA_LIMIT 组装今日到期、未掌握、随机抽题队列。
  */
 class ReviewActivity : AppCompatActivity() {
 
+    enum class Scope { DUE, UNMASTERED, RANDOM }
+
     private lateinit var binding: ActivityReviewBinding
-    private var queue: List<Question> = emptyList()
+    private val queue = mutableListOf<Question>()
     private var index = 0
-    private var answered = false
     private var knowledgePoint: String? = null
+    private var startedAt = 0L
+
+    private val revealedPositions = mutableSetOf<Int>()
+    private val ratingByPosition = mutableMapOf<Int, Int>()
+    private val judgeChoiceByPosition = mutableMapOf<Int, Boolean>()
+    private val firstPositionById = mutableMapOf<Long, Int>()
+    private val firstRatingById = mutableMapOf<Long, Int>()
+    private val firstReviewedAtById = mutableMapOf<Long, Long>()
+    private val requeueCount = mutableMapOf<Long, Int>()
+    private val lastRatings = mutableMapOf<Long, Int>()
+    private val myAnswers = mutableMapOf<Long, String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -38,23 +66,59 @@ class ReviewActivity : AppCompatActivity() {
         binding.btnRateAgain.setOnClickListener { rate(Sm2Scheduler.RATING_AGAIN) }
         binding.btnRateFuzzy.setOnClickListener { rate(Sm2Scheduler.RATING_FUZZY) }
         binding.btnRateEasy.setOnClickListener { rate(Sm2Scheduler.RATING_EASY) }
+        binding.btnJudgeTrue.setOnClickListener { answerJudge(true) }
+        binding.btnJudgeFalse.setOnClickListener { answerJudge(false) }
+        binding.btnVariant.setOnClickListener { requestVariant() }
+        binding.btnPrev.setOnClickListener {
+            if (index > 0) {
+                index--
+                render()
+            }
+        }
+        binding.btnNext.setOnClickListener {
+            if (index !in ratingByPosition) {
+                Toast.makeText(this, R.string.review_rate_required, Toast.LENGTH_SHORT).show()
+            } else if (index >= queue.size - 1) {
+                showSummary()
+            } else {
+                index++
+                render()
+            }
+        }
         binding.btnFinish.setOnClickListener { finish() }
+        binding.btnSummaryDone.setOnClickListener { finish() }
 
-        val questionId = intent.getLongExtra(EXTRA_QUESTION_ID, -1L)
         knowledgePoint = intent.getStringExtra(EXTRA_KNOWLEDGE_POINT)
-        loadQueue(questionId)
+        loadQueue()
     }
 
-    private fun loadQueue(questionId: Long) {
+    private fun loadQueue() {
         val app = application as App
+        val questionId = intent.getLongExtra(EXTRA_QUESTION_ID, -1L)
+        val scope = intent.getStringExtra(EXTRA_SCOPE)
+            ?.let { name -> Scope.entries.firstOrNull { it.name == name } } ?: Scope.DUE
+        val subject = intent.getStringExtra(EXTRA_SUBJECT)
+        val limit = intent.getIntExtra(EXTRA_LIMIT, DEFAULT_RANDOM_LIMIT)
         lifecycleScope.launch {
-            queue = when {
-                questionId > 0 ->
-                    app.questionRepository.getById(questionId)?.let { listOf(it) } ?: emptyList()
-                knowledgePoint != null ->
-                    app.questionRepository.query(knowledgePoint = knowledgePoint)
-                else -> app.questionRepository.getDueQuestions(DateUtils.startOfToday())
+            val all = app.questionRepository.getAll()
+            queue.addAll(
+                when {
+                    questionId > 0 -> all.filter { it.id == questionId }
+                    knowledgePoint != null -> app.questionRepository.query(knowledgePoint = knowledgePoint)
+                    else -> {
+                        val pool = all.filter { subject == null || it.subject == subject }
+                        when (scope) {
+                            Scope.DUE -> pool.filter { it.dueDate <= DateUtils.startOfToday() }.sortedBy { it.dueDate }
+                            Scope.UNMASTERED -> pool.filter { it.status != Question.STATUS_MASTERED }.sortedBy { it.dueDate }
+                            Scope.RANDOM -> pool.shuffled().take(limit)
+                        }
+                    }
+                }
+            )
+            queue.distinctBy { it.id }.forEachIndexed { position, q ->
+                firstPositionById[q.id] = position
             }
+            startedAt = System.currentTimeMillis()
             render()
         }
     }
@@ -65,19 +129,21 @@ class ReviewActivity : AppCompatActivity() {
             return
         }
         if (index >= queue.size) {
-            showEmptyState(getString(R.string.review_done), getString(R.string.review_finish))
+            showSummary()
             return
         }
         binding.content.visibility = View.VISIBLE
         binding.emptyState.visibility = View.GONE
+        binding.summaryState.visibility = View.GONE
 
-        val q = queue[index]
-        answered = false
-        binding.tvProgress.text = getString(R.string.review_progress_format, index + 1, queue.size)
+        val pos = index
+        val q = queue[pos]
+        val revealed = pos in revealedPositions
+        val firstPosition = firstPositionById[q.id] ?: pos
+        binding.tvProgress.text = getString(R.string.review_progress_format, pos + 1, queue.size)
+        binding.tvRequeueTag.visibility = if (firstPosition != pos) View.VISIBLE else View.GONE
+        binding.tvSubject.text = listOfNotNull(knowledgePoint, q.subject, q.questionType).joinToString(" · ")
         binding.tvQuestionText.text = q.ocrText
-        binding.tvSubject.text = knowledgePoint?.let { kp ->
-            getString(R.string.review_kp_subject_format, kp, q.subject)
-        } ?: q.subject
         if (q.imagePath.isNotBlank() && File(q.imagePath).exists()) {
             binding.ivQuestionImage.visibility = View.VISIBLE
             Glide.with(this).load(File(q.imagePath)).into(binding.ivQuestionImage)
@@ -85,38 +151,238 @@ class ReviewActivity : AppCompatActivity() {
             binding.ivQuestionImage.visibility = View.GONE
         }
 
-        binding.tvAnswer.visibility = View.GONE
-        binding.tvAnalysis.visibility = View.GONE
-        binding.btnShowAnswer.visibility = View.VISIBLE
-        binding.ratingGroup.visibility = View.GONE
+        when (q.questionType) {
+            Question.TYPE_JUDGE -> {
+                binding.llJudgeGroup.visibility = View.VISIBLE
+                binding.llShortAnswerGroup.visibility = View.GONE
+                binding.btnShowAnswer.visibility = View.GONE
+                val chosen = judgeChoiceByPosition[pos]
+                if (chosen != null) {
+                    val correct = chosen == judgeAnswerIsTrue(q.answer)
+                    showJudgeResult(correct)
+                    binding.btnJudgeTrue.isEnabled = false
+                    binding.btnJudgeFalse.isEnabled = false
+                } else {
+                    binding.tvJudgeResult.visibility = View.GONE
+                    binding.btnJudgeTrue.isEnabled = true
+                    binding.btnJudgeFalse.isEnabled = true
+                }
+            }
+            Question.TYPE_SHORT_ANSWER -> {
+                binding.llJudgeGroup.visibility = View.GONE
+                binding.llShortAnswerGroup.visibility = View.VISIBLE
+                binding.etMyAnswer.setText(myAnswers[q.id].orEmpty())
+                binding.btnShowAnswer.visibility = if (revealed) View.GONE else View.VISIBLE
+            }
+            else -> {
+                binding.llJudgeGroup.visibility = View.GONE
+                binding.llShortAnswerGroup.visibility = View.GONE
+                binding.btnShowAnswer.visibility = if (revealed) View.GONE else View.VISIBLE
+            }
+        }
+
+        if (revealed) {
+            val mine = myAnswers[q.id].orEmpty()
+            binding.tvMyAnswer.text = getString(R.string.review_my_answer_format, mine)
+            binding.tvMyAnswer.visibility =
+                if (q.questionType == Question.TYPE_SHORT_ANSWER && mine.isNotBlank()) View.VISIBLE else View.GONE
+            binding.tvAnswer.text = q.answer
+            binding.tvAnalysis.text = q.analysis
+            binding.tvAnswer.visibility = View.VISIBLE
+            binding.tvAnalysis.visibility = View.VISIBLE
+            binding.ratingGroup.visibility = View.VISIBLE
+            highlightRatings(ratingByPosition[pos])
+        } else {
+            binding.tvMyAnswer.visibility = View.GONE
+            binding.tvAnswer.visibility = View.GONE
+            binding.tvAnalysis.visibility = View.GONE
+            binding.ratingGroup.visibility = View.GONE
+        }
+        binding.btnVariant.isEnabled = true
+        binding.btnVariant.setText(R.string.review_variant)
+        updateNavButtons()
+    }
+
+    private fun highlightRatings(selected: Int?) {
+        binding.btnRateAgain.alpha = if (selected == Sm2Scheduler.RATING_AGAIN) 1f else RATING_DIM_ALPHA
+        binding.btnRateFuzzy.alpha = if (selected == Sm2Scheduler.RATING_FUZZY) 1f else RATING_DIM_ALPHA
+        binding.btnRateEasy.alpha = if (selected == Sm2Scheduler.RATING_EASY) 1f else RATING_DIM_ALPHA
+    }
+
+    private fun updateNavButtons() {
+        binding.btnPrev.isEnabled = index > 0
+        binding.btnNext.text = getString(
+            if (index >= queue.size - 1) R.string.review_finish else R.string.review_next
+        )
     }
 
     private fun revealAnswer() {
-        answered = true
+        if (index >= queue.size) return
         val q = queue[index]
-        binding.tvAnswer.text = q.answer
-        binding.tvAnalysis.text = q.analysis
-        binding.tvAnswer.visibility = View.VISIBLE
-        binding.tvAnalysis.visibility = View.VISIBLE
-        binding.btnShowAnswer.visibility = View.GONE
-        binding.ratingGroup.visibility = View.VISIBLE
+        revealedPositions.add(index)
+        if (q.questionType == Question.TYPE_SHORT_ANSWER) {
+            myAnswers[q.id] = binding.etMyAnswer.text?.toString()?.trim().orEmpty()
+        }
+        render()
+    }
+
+    private fun answerJudge(chosenTrue: Boolean) {
+        if (index >= queue.size || index in judgeChoiceByPosition) return
+        judgeChoiceByPosition[index] = chosenTrue
+        val q = queue[index]
+        val correct = chosenTrue == judgeAnswerIsTrue(q.answer)
+        showJudgeResult(correct)
+        binding.btnJudgeTrue.isEnabled = false
+        binding.btnJudgeFalse.isEnabled = false
+        revealAnswer()
+    }
+
+    private fun showJudgeResult(correct: Boolean) {
+        binding.tvJudgeResult.text = getString(
+            if (correct) R.string.review_judge_result_correct else R.string.review_judge_result_wrong
+        )
+        binding.tvJudgeResult.setTextColor(
+            ContextCompat.getColor(this, if (correct) R.color.color_rating_easy else R.color.color_rating_again)
+        )
+        binding.tvJudgeResult.visibility = View.VISIBLE
+    }
+
+    /** 否定词优先匹配，避免「不正确」被当作「正确」；单个字母只在完全相等时采用 */
+    private fun judgeAnswerIsTrue(answer: String): Boolean {
+        val a = answer.trim().lowercase()
+        val falseMarkers = listOf("错误", "不正确", "不对", "错", "×", "✗", "false", "否")
+        val trueMarkers = listOf("正确", "对", "√", "✓", "true", "是")
+        return when {
+            falseMarkers.any { a.contains(it) } -> false
+            a == "f" -> false
+            trueMarkers.any { a.contains(it) } -> true
+            a == "t" -> true
+            else -> false
+        }
     }
 
     private fun rate(rating: Int) {
-        if (!answered) return
-        answered = false
+        if (index >= queue.size || index !in revealedPositions) return
+        val pos = index
+        val q = queue[pos]
+        val previous = ratingByPosition[pos]
+        val firstPosition = firstPositionById[q.id] ?: pos
+        ratingByPosition[pos] = rating
+        lastRatings[q.id] = rating
+        if (firstPosition == pos) {
+            val reviewedAt = System.currentTimeMillis()
+            val app = application as App
+            lifecycleScope.launch {
+                app.questionRepository.updateReview(q, rating, reviewedAt, firstReviewedAtById[q.id])
+            }
+            firstRatingById[q.id] = rating
+            firstReviewedAtById[q.id] = reviewedAt
+        }
+        if (rating == Sm2Scheduler.RATING_AGAIN && previous != Sm2Scheduler.RATING_AGAIN) {
+            val times = (requeueCount[q.id] ?: 0) + 1
+            if (times <= MAX_REQUEUE) {
+                requeueCount[q.id] = times
+                queue.add(minOf(pos + 1 + REQUEUE_GAP, queue.size), q)
+            }
+        }
+        render()
+    }
+
+    private fun showSummary() {
+        binding.content.visibility = View.GONE
+        binding.emptyState.visibility = View.GONE
+        binding.summaryState.visibility = View.VISIBLE
+
+        val firstRated = queue.distinctBy { it.id }.mapNotNull { q -> firstRatingById[q.id]?.let { q to it } }
+        val ratingCounts = IntArray(3)
+        firstRated.forEach { (_, rating) -> ratingCounts[ratingIndex(rating)]++ }
+        val elapsed = ((System.currentTimeMillis() - startedAt) / 1000).toInt()
+        val requeuedPassed = firstRated.count { (q, _) ->
+            (requeueCount[q.id] ?: 0) > 0 && lastRatings[q.id] != Sm2Scheduler.RATING_AGAIN
+        }
+        binding.tvSummaryCount.text = getString(R.string.summary_count_format, firstRated.size, requeuedPassed)
+        binding.tvSummaryRating.text = getString(
+            R.string.summary_rating_format, ratingCounts[0], ratingCounts[1], ratingCounts[2]
+        )
+        binding.tvSummaryTime.text = getString(R.string.summary_time_format, elapsed / 60, elapsed % 60)
+
+        binding.llSummaryList.removeAllViews()
+        val inflater = LayoutInflater.from(this)
+        firstRated.forEach { (q, rating) ->
+            val row = ItemReviewSummaryBinding.inflate(inflater, binding.llSummaryList, false)
+            row.tvSummaryRating.text = getString(ratingLabel(rating))
+            row.tvSummaryRating.backgroundTintList =
+                ColorStateList.valueOf(ContextCompat.getColor(this, ratingColor(rating)))
+            row.tvSummaryQuestion.text =
+                getString(R.string.summary_item_format, q.subject, q.ocrText.replace('\n', ' '))
+            row.tvSummaryRequeue.visibility =
+                if ((requeueCount[q.id] ?: 0) > 0) View.VISIBLE else View.GONE
+            binding.llSummaryList.addView(row.root)
+        }
+    }
+
+    private fun ratingIndex(rating: Int): Int = when (rating) {
+        Sm2Scheduler.RATING_FUZZY -> 1
+        Sm2Scheduler.RATING_EASY -> 2
+        else -> 0
+    }
+
+    private fun ratingLabel(rating: Int): Int = when (rating) {
+        Sm2Scheduler.RATING_FUZZY -> R.string.review_rate_fuzzy
+        Sm2Scheduler.RATING_EASY -> R.string.review_rate_easy
+        else -> R.string.review_rate_again
+    }
+
+    private fun ratingColor(rating: Int): Int = when (rating) {
+        Sm2Scheduler.RATING_FUZZY -> R.color.color_rating_fuzzy
+        Sm2Scheduler.RATING_EASY -> R.color.color_rating_easy
+        else -> R.color.color_rating_again
+    }
+
+    private fun requestVariant() {
+        if (index >= queue.size) return
         val q = queue[index]
         val app = application as App
+        binding.btnVariant.isEnabled = false
+        binding.btnVariant.setText(R.string.review_variant_loading)
         lifecycleScope.launch {
-            app.questionRepository.updateReview(q, rating)
-            index++
-            render()
+            val result = app.aiService.generateVariant(q)
+            if (isFinishing || isDestroyed) return@launch
+            binding.btnVariant.isEnabled = true
+            binding.btnVariant.setText(R.string.review_variant)
+            when (result) {
+                is AiResult.Success -> showVariantDialog(result.data)
+                is AiResult.Failure -> Toast.makeText(
+                    this@ReviewActivity,
+                    if (result.reason == FailureReason.NO_API_KEY) R.string.api_key_missing
+                    else R.string.review_variant_failed,
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
         }
+    }
+
+    private fun showVariantDialog(v: VariantQuestion) {
+        val dialogView = layoutInflater.inflate(R.layout.dialog_variant_question, null)
+        dialogView.findViewById<TextView>(R.id.tv_variant_question).text = v.question
+        val tvAnswer = dialogView.findViewById<TextView>(R.id.tv_variant_answer)
+        tvAnswer.text = getString(R.string.review_variant_answer_format, v.answer, v.analysis)
+        val btnShow = dialogView.findViewById<MaterialButton>(R.id.btn_variant_show_answer)
+        btnShow.setOnClickListener {
+            tvAnswer.visibility = View.VISIBLE
+            btnShow.visibility = View.GONE
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.review_variant_title)
+            .setView(dialogView)
+            .setPositiveButton(R.string.close, null)
+            .show()
     }
 
     private fun showEmptyState(message: String, buttonText: String) {
         binding.content.visibility = View.GONE
         binding.emptyState.visibility = View.VISIBLE
+        binding.summaryState.visibility = View.GONE
         binding.tvEmpty.text = message
         binding.btnFinish.text = buttonText
     }
@@ -124,5 +390,12 @@ class ReviewActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_QUESTION_ID = "extra_question_id"
         const val EXTRA_KNOWLEDGE_POINT = "extra_knowledge_point"
+        const val EXTRA_SCOPE = "extra_scope"
+        const val EXTRA_SUBJECT = "extra_subject"
+        const val EXTRA_LIMIT = "extra_limit"
+        private const val DEFAULT_RANDOM_LIMIT = 10
+        private const val MAX_REQUEUE = 2
+        private const val REQUEUE_GAP = 2
+        private const val RATING_DIM_ALPHA = 0.5f
     }
 }

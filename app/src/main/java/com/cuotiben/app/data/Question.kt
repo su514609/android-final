@@ -13,6 +13,8 @@ data class Question(
     val imagePath: String = "",
     @ColumnInfo(name = "ocrText")
     val ocrText: String = "",
+    @ColumnInfo(name = "questionType")
+    val questionType: String = TYPE_CHOICE,
     @ColumnInfo(name = "answer")
     val answer: String = "",
     @ColumnInfo(name = "analysis")
@@ -42,5 +44,14 @@ data class Question(
         const val STATUS_NEW = "新题"
         const val STATUS_LEARNING = "学习中"
         const val STATUS_MASTERED = "已掌握"
+
+        const val TYPE_CHOICE = "选择题"
+        const val TYPE_JUDGE = "判断题"
+        const val TYPE_SHORT_ANSWER = "简答题"
+        val TYPES = listOf(TYPE_CHOICE, TYPE_JUDGE, TYPE_SHORT_ANSWER)
+
+        /** 题型不在枚举内时回退为选择题 */
+        fun normalizeType(raw: String?): String =
+            raw?.trim()?.takeIf { it in TYPES } ?: TYPE_CHOICE
     }
 }

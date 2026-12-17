@@ -161,7 +161,7 @@ class OcrConfirmActivity : AppCompatActivity() {
             binding.btnReRecognize.isEnabled = true
 
             when (result) {
-                is AiResult.Success -> showResultDialog(result.analysis)
+                is AiResult.Success -> showResultDialog(result.data)
                 is AiResult.Failure -> showFailureDialog(result.reason, ocrText)
             }
         }
@@ -170,6 +170,7 @@ class OcrConfirmActivity : AppCompatActivity() {
     private fun showResultDialog(analysis: AiAnalysis) {
         val message = getString(
             R.string.ai_result_content,
+            analysis.questionType,
             analysis.knowledgePoints.joinToString("、"),
             analysis.difficulty,
             analysis.answer,
@@ -249,6 +250,7 @@ class OcrConfirmActivity : AppCompatActivity() {
         val question = Question(
             imagePath = imagePath,
             ocrText = binding.etOcrText.text?.toString()?.trim().orEmpty(),
+            questionType = analysis.questionType,
             answer = analysis.answer,
             analysis = analysis.analysis,
             knowledgePoints = analysis.knowledgePoints.joinToString(","),

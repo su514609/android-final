@@ -101,6 +101,14 @@
             android:textStyle="bold" />
 
         <TextView
+            android:id="@+id/tv_question_type"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/dimen_spacing_small"
+            android:textColor="@color/color_secondary"
+            android:textSize="@dimen/dimen_text_caption" />
+
+        <TextView
             android:id="@+id/tv_difficulty"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

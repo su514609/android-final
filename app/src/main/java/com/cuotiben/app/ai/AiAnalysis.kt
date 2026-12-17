@@ -9,5 +9,13 @@ data class AiAnalysis(
     val analysis: String,
     val knowledgePoints: List<String>,
     val difficulty: Int,
-    val subject: String
+    val subject: String,
+    val questionType: String
+)
+
+/** 基于已有错题生成的变式题（仅用于复习页即时练习，不入库） */
+data class VariantQuestion(
+    val question: String,
+    val answer: String,
+    val analysis: String
 )

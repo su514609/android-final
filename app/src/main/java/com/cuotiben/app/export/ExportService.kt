@@ -7,6 +7,8 @@ import com.cuotiben.app.data.Question
 import com.cuotiben.app.data.QuestionRepository
 import com.cuotiben.app.review.DateUtils
 import com.google.gson.Gson
+import com.google.gson.GsonBuilder
+import com.google.gson.InstanceCreator
 import com.google.gson.reflect.TypeToken
 import java.io.File
 
@@ -25,7 +27,7 @@ object ExportService {
         if (questions.isEmpty()) return null
         val text = buildString {
             questions.forEach { q ->
-                appendLine("【科目】${q.subject}")
+                appendLine("【科目】${q.subject}（${q.questionType}）")
                 appendLine("【题干】${q.ocrText}")
                 appendLine("【知识点】${q.knowledgePoints}")
                 appendLine("【难度】${q.difficulty} / 5")
@@ -57,7 +59,10 @@ object ExportService {
 
     /** 解析备份 JSON（兼容 BackupData 包裹格式与旧版裸数组格式），解析失败返回 null */
     fun parseBackup(content: String): List<Question>? {
-        val gson = Gson()
+        // 旧备份缺少新增字段（如题型）时，用默认构造值补齐而不是留 null
+        val gson = GsonBuilder()
+            .registerTypeAdapter(Question::class.java, InstanceCreator<Question> { Question() })
+            .create()
         return runCatching { gson.fromJson(content, BackupData::class.java) }
             .getOrNull()?.questions
             ?: runCatching {

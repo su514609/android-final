@@ -12,6 +12,8 @@
 -keep class com.cuotiben.app.ai.ChatMessageDto { *; }
 -keep class com.cuotiben.app.ai.ApiError { *; }
 -keep class com.cuotiben.app.ai.AiService$AiAnalysisDto { *; }
+-keep class com.cuotiben.app.ai.AiService$VariantQuestionDto { *; }
+-keep class com.cuotiben.app.ai.VariantQuestion { *; }
 
 # Retrofit/Gson 泛型签名
 -keepattributes Signature

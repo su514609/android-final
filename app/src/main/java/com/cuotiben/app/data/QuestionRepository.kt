@@ -11,8 +11,16 @@ interface QuestionRepository {
 
     suspend fun getDueQuestions(today: Long): List<Question>
 
-    /** 按自评更新复习计划并写入复习记录，返回更新后的错题 */
-    suspend fun updateReview(q: Question, rating: Int): Question
+    /**
+     * 按自评更新复习计划并写入复习记录，返回更新后的错题。
+     * reviewedAt 为本次复习时间；replaceLogAt 非空时先删除该时刻写下的记录（同一题改评时使用）。
+     */
+    suspend fun updateReview(
+        q: Question,
+        rating: Int,
+        reviewedAt: Long = System.currentTimeMillis(),
+        replaceLogAt: Long? = null
+    ): Question
 
     suspend fun getAll(): List<Question>
 

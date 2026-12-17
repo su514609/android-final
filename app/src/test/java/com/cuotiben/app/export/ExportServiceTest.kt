@@ -14,10 +14,18 @@ class ExportServiceTest {
 
     @Test
     fun `解析 BackupData 包裹格式`() {
-        val json = """{"version":1,"questions":[{"subject":"数据结构","ocrText":"abc"}]}"""
+        val json = """{"version":1,"questions":[{"subject":"数据结构","ocrText":"abc","questionType":"简答题"}]}"""
         val parsed = ExportService.parseBackup(json)
         assertEquals(1, parsed?.size)
         assertEquals("abc", parsed?.first()?.ocrText)
+        assertEquals("简答题", parsed?.first()?.questionType)
+    }
+
+    @Test
+    fun `旧备份缺少题型字段时默认为选择题`() {
+        val json = """{"version":1,"questions":[{"subject":"数据结构","ocrText":"abc"}]}"""
+        val parsed = ExportService.parseBackup(json)
+        assertEquals(Question.TYPE_CHOICE, parsed?.first()?.questionType)
     }
 
     @Test

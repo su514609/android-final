@@ -62,6 +62,7 @@ class QuestionDetailActivity : AppCompatActivity() {
         binding.tvAnalysis.text = q.analysis.ifBlank { getString(R.string.detail_empty) }
         binding.tvKnowledgePoints.text = q.knowledgePoints.ifBlank { getString(R.string.detail_empty) }
         binding.tvSubject.text = q.subject
+        binding.tvQuestionType.text = getString(R.string.question_type_format, q.questionType)
         binding.tvDifficulty.text = getString(R.string.detail_difficulty_format, q.difficulty)
         binding.tvStatus.text = q.status
         binding.tvNextReview.text = DateUtils.formatDate(q.dueDate)

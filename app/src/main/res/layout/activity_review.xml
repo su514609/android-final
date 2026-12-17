@@ -39,6 +39,19 @@
                     android:textColor="@color/color_text_secondary"
                     android:textSize="@dimen/dimen_text_caption" />
 
+                <TextView
+                    android:id="@+id/tv_requeue_tag"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/dimen_spacing_small"
+                    android:background="@drawable/bg_tag_requeue"
+                    android:paddingHorizontal="8dp"
+                    android:paddingVertical="2dp"
+                    android:text="@string/review_requeue_tag"
+                    android:textColor="@color/color_on_primary"
+                    android:textSize="@dimen/dimen_text_caption"
+                    android:visibility="gone" />
+
                 <ImageView
                     android:id="@+id/iv_question_image"
                     android:layout_width="match_parent"
@@ -64,6 +77,104 @@
                     android:textColor="@color/color_text_primary"
                     android:textSize="@dimen/dimen_text_body" />
 
+                <LinearLayout
+                    android:id="@+id/ll_judge_group"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/dimen_spacing_normal"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/review_judge_hint"
+                        android:textColor="@color/color_text_secondary"
+                        android:textSize="@dimen/dimen_text_caption" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/dimen_spacing_small"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_judge_true"
+                            style="?attr/materialButtonOutlinedStyle"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="@dimen/dimen_spacing_small"
+                            android:layout_weight="1"
+                            android:text="@string/review_judge_true" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_judge_false"
+                            style="?attr/materialButtonOutlinedStyle"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="@dimen/dimen_spacing_small"
+                            android:layout_weight="1"
+                            android:text="@string/review_judge_false" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tv_judge_result"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/dimen_spacing_small"
+                        android:textSize="@dimen/dimen_text_body"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/ll_short_answer_group"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/dimen_spacing_normal"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/review_short_answer_hint"
+                        android:textColor="@color/color_text_secondary"
+                        android:textSize="@dimen/dimen_text_caption" />
+
+                    <EditText
+                        android:id="@+id/et_my_answer"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/dimen_spacing_small"
+                        android:gravity="top"
+                        android:hint="@string/review_my_answer_hint"
+                        android:importantForAutofill="no"
+                        android:inputType="textMultiLine"
+                        android:minLines="3"
+                        android:padding="12dp"
+                        android:textColor="@color/color_text_primary"
+                        android:textColorHint="@color/color_text_secondary"
+                        android:textSize="@dimen/dimen_text_body" />
+                </LinearLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_show_answer"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/dimen_spacing_normal"
+                    android:text="@string/review_show_answer" />
+
+                <TextView
+                    android:id="@+id/tv_my_answer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/dimen_spacing_normal"
+                    android:textColor="@color/color_text_secondary"
+                    android:textSize="@dimen/dimen_text_body"
+                    android:visibility="gone" />
+
                 <TextView
                     android:id="@+id/tv_answer"
                     android:layout_width="match_parent"
@@ -81,14 +192,6 @@
                     android:textColor="@color/color_text_primary"
                     android:textSize="@dimen/dimen_text_body"
                     android:visibility="gone" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btn_show_answer"
-                    style="?attr/materialButtonOutlinedStyle"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/dimen_spacing_normal"
-                    android:text="@string/review_show_answer" />
 
                 <LinearLayout
                     android:id="@+id/rating_group"
@@ -126,8 +229,111 @@
                         android:text="@string/review_rate_easy"
                         app:backgroundTint="@color/color_rating_easy" />
                 </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/nav_group"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/dimen_spacing_normal"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_prev"
+                        style="?attr/materialButtonOutlinedStyle"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="@dimen/dimen_spacing_small"
+                        android:layout_weight="1"
+                        android:text="@string/review_prev" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_next"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="@dimen/dimen_spacing_small"
+                        android:layout_weight="1"
+                        android:text="@string/review_next" />
+                </LinearLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_variant"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/dimen_spacing_small"
+                    android:text="@string/review_variant" />
             </LinearLayout>
         </ScrollView>
+
+        <LinearLayout
+            android:id="@+id/summary_state"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/dimen_spacing_large"
+                android:text="@string/summary_title"
+                android:textColor="@color/color_text_primary"
+                android:textSize="@dimen/dimen_text_title"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tv_summary_count"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/dimen_spacing_normal"
+                android:textColor="@color/color_text_primary"
+                android:textSize="@dimen/dimen_text_body" />
+
+            <TextView
+                android:id="@+id/tv_summary_rating"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/dimen_spacing_small"
+                android:textColor="@color/color_text_primary"
+                android:textSize="@dimen/dimen_text_body" />
+
+            <TextView
+                android:id="@+id/tv_summary_time"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/dimen_spacing_small"
+                android:textColor="@color/color_text_secondary"
+                android:textSize="@dimen/dimen_text_caption" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/dimen_spacing_normal"
+                android:text="@string/summary_list_title"
+                android:textColor="@color/color_text_secondary"
+                android:textSize="@dimen/dimen_text_caption" />
+
+            <ScrollView
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginTop="@dimen/dimen_spacing_small"
+                android:layout_weight="1">
+
+                <LinearLayout
+                    android:id="@+id/ll_summary_list"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+            </ScrollView>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_summary_done"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/dimen_spacing_normal"
+                android:text="@string/review_finish" />
+        </LinearLayout>
 
         <LinearLayout
             android:id="@+id/empty_state"
@@ -150,7 +356,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/dimen_spacing_normal"
-                android:text="@string/review_finish" />
+                android:text="@string/back" />
         </LinearLayout>
     </FrameLayout>
 </LinearLayout>

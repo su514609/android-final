@@ -30,11 +30,18 @@ class QuestionRepositoryImpl(private val database: AppDatabase) : QuestionReposi
 
     override suspend fun getDueQuestions(today: Long): List<Question> = questionDao.getDue(today)
 
-    override suspend fun updateReview(q: Question, rating: Int): Question {
-        val reviewedAt = System.currentTimeMillis()
+    override suspend fun updateReview(
+        q: Question,
+        rating: Int,
+        reviewedAt: Long,
+        replaceLogAt: Long?
+    ): Question {
         val updated = Sm2Scheduler.update(q, rating, reviewedAt)
         database.withTransaction {
             questionDao.update(updated)
+            if (replaceLogAt != null) {
+                reviewLogDao.deleteByQuestionIdAndDate(q.id, replaceLogAt)
+            }
             reviewLogDao.insert(ReviewLog(questionId = q.id, reviewDate = reviewedAt, rating = rating))
         }
         return updated

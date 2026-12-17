@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingVertical="6dp">
+
+    <TextView
+        android:id="@+id/tv_summary_rating"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_tag_rating"
+        android:paddingHorizontal="8dp"
+        android:paddingVertical="2dp"
+        android:textColor="@color/color_on_primary"
+        android:textSize="@dimen/dimen_text_caption"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/tv_summary_question"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/dimen_spacing_small"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="@color/color_text_primary"
+        android:textSize="@dimen/dimen_text_body" />
+
+    <TextView
+        android:id="@+id/tv_summary_requeue"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/dimen_spacing_small"
+        android:text="@string/review_requeue_tag"
+        android:textColor="@color/color_rating_again"
+        android:textSize="@dimen/dimen_text_caption"
+        android:visibility="gone" />
+</LinearLayout>
