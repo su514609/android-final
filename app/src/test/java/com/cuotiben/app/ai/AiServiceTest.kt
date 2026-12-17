@@ -104,6 +104,39 @@ class AiServiceTest {
     }
 
     @Test
+    fun `变式题请求使用高温度采样`() = runBlocking {
+        enqueueAnalysis("""{"question":"队列只允许在队尾插入、队头删除，属于先进先出的线性结构","answer":"正确","analysis":"队列先进先出"}""")
+        val original = Question(
+            ocrText = "栈是先进后出的线性结构",
+            questionType = Question.TYPE_JUDGE,
+            answer = "错误",
+            analysis = "栈是先进后出",
+            knowledgePoints = "栈",
+            subject = "数据结构"
+        )
+        assertTrue(service.generateVariant(original) is AiResult.Success)
+        val body = server.takeRequest().body.readUtf8()
+        assertTrue(body.contains("\"temperature\":0.8"))
+    }
+
+    @Test
+    fun `变式题与原题雷同时自动重试生成`() = runBlocking {
+        enqueueAnalysis("""{"question":"栈是先进后出的线性结构","answer":"正确","analysis":"栈是先进后出"}""")
+        enqueueAnalysis("""{"question":"队列只允许在队尾插入元素、在队头删除元素，属于先进先出的线性结构","answer":"正确","analysis":"队列先进先出"}""")
+        val original = Question(
+            ocrText = "栈是先进后出的线性结构",
+            questionType = Question.TYPE_JUDGE,
+            answer = "错误",
+            analysis = "栈是先进后出",
+            knowledgePoints = "栈",
+            subject = "数据结构"
+        )
+        val result = service.generateVariant(original)
+        assertTrue(result is AiResult.Success)
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
     fun `code fence 包裹的内容仍可解析`() = runBlocking {
         enqueueAnalysis(
             "```json\n{\"question\":\"q\",\"answer\":\"a\",\"analysis\":\"x\",\"knowledgePoints\":[\"TCP\"],\"difficulty\":3,\"subject\":\"网络\"}\n```"

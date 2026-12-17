@@ -58,15 +58,18 @@ class AiService(
     }
 
     suspend fun analyze(ocrText: String): AiResult<AiAnalysis> =
-        requestParsed(PromptBuilder.build(ocrText)) { parseAnalysis(it) }
+        requestParsed(PromptBuilder.build(ocrText), DEFAULT_TEMPERATURE) { parseAnalysis(it) }
 
-    /** 基于一道错题生成变式题，供复习时拓展练习 */
+    /** 基于一道错题生成变式题，供复习时拓展练习；高温度采样提升多样性，客户端校验雷同并重试 */
     suspend fun generateVariant(q: Question): AiResult<VariantQuestion> =
-        requestParsed(PromptBuilder.buildVariant(q)) { parseVariant(it) }
+        requestParsed(PromptBuilder.buildVariant(q), VARIANT_TEMPERATURE) { content ->
+            parseVariant(content)?.takeUnless { isTooSimilar(q.ocrText, it.question) }
+        }
 
     /** 调用大模型并把返回内容解析为目标类型；解析失败与网络失败同样触发重试 */
     private suspend fun <T : Any> requestParsed(
         prompt: String,
+        temperature: Double,
         parse: (String) -> T?
     ): AiResult<T> {
         val apiKey = config.apiKey
@@ -76,7 +79,8 @@ class AiService(
         val provider = AiProvider.fromPref(config.provider)
         val request = ChatRequest(
             model = provider.model,
-            messages = listOf(ChatMessage(role = "user", content = prompt))
+            messages = listOf(ChatMessage(role = "user", content = prompt)),
+            temperature = temperature
         )
         val api = apiFor(provider)
 
@@ -158,9 +162,30 @@ class AiService(
         )
     }
 
+    private fun normalize(s: String): String = s.replace(Regex("\\s+"), "")
+
+    /**
+     * 变式题防雷同校验：去空白后完全相同、一方包含另一方，
+     * 或字符级重合度达到 90% 均视为与原题雷同。
+     */
+    private fun isTooSimilar(original: String, variant: String): Boolean {
+        val a = normalize(original)
+        val b = normalize(variant)
+        if (a.isBlank() || b.isBlank()) return false
+        if (a == b) return true
+        if (a.contains(b) || b.contains(a)) return true
+        val freqA = a.groupingBy { it }.eachCount()
+        val freqB = b.groupingBy { it }.eachCount()
+        var overlap = 0
+        for ((ch, count) in freqA) overlap += minOf(count, freqB[ch] ?: 0)
+        return overlap.toDouble() / maxOf(a.length, b.length) >= 0.9
+    }
+
     companion object {
         private const val MAX_ATTEMPTS = 3
         private const val RETRY_DELAY_BASE_MS = 1000L
         private const val DEFAULT_SUBJECT = "其他"
+        private const val DEFAULT_TEMPERATURE = 0.2
+        private const val VARIANT_TEMPERATURE = 0.8
     }
 }
