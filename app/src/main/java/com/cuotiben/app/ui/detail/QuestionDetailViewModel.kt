@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -21,14 +22,17 @@ class QuestionDetailViewModel(private val repository: QuestionRepository) : View
     private val loaded = MutableStateFlow(false)
 
     val question: StateFlow<Question?> = questionId
-        .flatMapLatest { id -> if (id <= 0) flowOf(null) else repository.observeQuestion(id) }
+        .flatMapLatest { id ->
+            val source = if (id <= 0) flowOf(null) else repository.observeQuestion(id)
+            source.onEach { loaded.value = true }
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val isLoaded: Boolean get() = loaded.value
 
     fun load(id: Long) {
+        loaded.value = false
         questionId.value = id
-        loaded.value = true
     }
 
     companion object {
