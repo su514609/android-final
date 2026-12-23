@@ -139,9 +139,12 @@ class SettingsFragment : Fragment() {
         }
 
         binding.btnTestNotification.setOnClickListener {
-            requestNotificationPermissionIfNeeded()
-            Notifier.showTestNotification(requireContext())
-            Toast.makeText(requireContext(), R.string.settings_notify_test_sent, Toast.LENGTH_SHORT).show()
+            if (Notifier.showTestNotification(requireContext())) {
+                Toast.makeText(requireContext(), R.string.settings_notify_test_sent, Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(requireContext(), R.string.settings_notify_permission_required, Toast.LENGTH_SHORT).show()
+                requestNotificationPermissionIfNeeded()
+            }
         }
 
         binding.btnAddSubject.setOnClickListener { showAddSubjectDialog() }

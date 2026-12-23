@@ -33,11 +33,13 @@ object Notifier {
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 
-    fun showReviewReminder(context: Context, dueCount: Int) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+    private fun hasNotificationPermission(context: Context): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
-        ) {
+
+    fun showReviewReminder(context: Context, dueCount: Int) {
+        if (!hasNotificationPermission(context)) {
             return
         }
         createChannel(context)
@@ -60,8 +62,12 @@ object Notifier {
         }
     }
 
-    /** 设置页"发送测试通知"用：立即验证渠道与权限链路 */
-    fun showTestNotification(context: Context) {
+    /**
+     * 设置页"发送测试通知"用：立即验证渠道与权限链路。
+     * 返回是否实际发出通知：无通知权限或系统拒绝时不发并返回 false，由调用方提示用户。
+     */
+    fun showTestNotification(context: Context): Boolean {
+        if (!hasNotificationPermission(context)) return false
         createChannel(context)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
@@ -69,8 +75,9 @@ object Notifier {
             .setContentText(context.getString(R.string.notify_test_content))
             .setAutoCancel(true)
             .build()
-        runCatching {
+        return runCatching {
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
-        }
+            true
+        }.getOrDefault(false)
     }
 }

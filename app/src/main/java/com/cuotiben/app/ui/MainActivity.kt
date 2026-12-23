@@ -32,6 +32,9 @@ class MainActivity : AppCompatActivity() {
         binding.fragmentContainer.addSystemBarsPadding(applyBottom = false)
         binding.bottomNav.addSystemBarsPadding(applyTop = false)
 
+        // 屏幕旋转 / 进程重建后，FragmentManager 会按 tag 恢复上次显示的页面，这里同步回缓存
+        restoreFragmentMap()
+
         binding.bottomNav.setOnItemSelectedListener { item ->
             showFragment(item.itemId)
             true
@@ -47,23 +50,50 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showFragment(id: Int) {
-        val fragment = fragmentMap.getOrPut(id) {
-            when (id) {
-                R.id.nav_home -> HomeFragment()
-                R.id.nav_list -> ListFragment()
-                R.id.nav_stats -> StatsFragment()
-                R.id.nav_settings -> SettingsFragment()
-                else -> throw IllegalArgumentException("未知导航项：$id")
-            }
+    override fun onPostCreate(savedInstanceState: Bundle?) {
+        super.onPostCreate(savedInstanceState)
+        // 重建场景下视图状态此时已恢复：若容器里没有恢复出任何页面，按导航选中项补建
+        if (savedInstanceState != null &&
+            supportFragmentManager.findFragmentById(R.id.fragment_container) == null
+        ) {
+            val selected = binding.bottomNav.selectedItemId
+                .takeIf { it != 0 && it in NAV_IDS } ?: R.id.nav_home
+            showFragment(selected)
         }
+    }
+
+    private fun restoreFragmentMap() {
+        NAV_IDS.forEach { id ->
+            supportFragmentManager.findFragmentByTag(tagFor(id))?.let { fragmentMap[id] = it }
+        }
+    }
+
+    private fun showFragment(id: Int) {
+        val tag = tagFor(id)
+        val target = fragmentMap[id]
+            ?: supportFragmentManager.findFragmentByTag(tag)
+            ?: createFragment(id)
+        fragmentMap[id] = target
+        if (target === supportFragmentManager.findFragmentById(R.id.fragment_container)) return
         supportFragmentManager.beginTransaction()
-            .replace(R.id.fragment_container, fragment)
+            .replace(R.id.fragment_container, target, tag)
             .commit()
     }
+
+    private fun createFragment(id: Int): Fragment = when (id) {
+        R.id.nav_home -> HomeFragment()
+        R.id.nav_list -> ListFragment()
+        R.id.nav_stats -> StatsFragment()
+        R.id.nav_settings -> SettingsFragment()
+        else -> throw IllegalArgumentException("未知导航项：$id")
+    }
+
+    private fun tagFor(id: Int): String = "main_tab_$id"
 
     companion object {
         /** 指定初始选中的底部导航项（取值 R.id.nav_*），供其他页面跳转到指定 Tab */
         const val EXTRA_NAV_TAB = "extra_nav_tab"
+
+        private val NAV_IDS = listOf(R.id.nav_home, R.id.nav_list, R.id.nav_stats, R.id.nav_settings)
     }
 }

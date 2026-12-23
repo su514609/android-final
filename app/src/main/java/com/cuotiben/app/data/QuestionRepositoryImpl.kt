@@ -24,6 +24,7 @@ class QuestionRepositoryImpl(private val database: AppDatabase) : QuestionReposi
             }
             id = questionDao.insert(q)
             syncKnowledgePoints(id, q.knowledgePoints)
+            knowledgePointDao.deleteOrphans()
         }
         return id
     }
@@ -58,6 +59,8 @@ class QuestionRepositoryImpl(private val database: AppDatabase) : QuestionReposi
             }
             questionDao.update(q)
             syncKnowledgePoints(q.id, q.knowledgePoints)
+            // 编辑知识点后清理不再被任何错题引用的旧知识点，避免筛选/统计出现空标签
+            knowledgePointDao.deleteOrphans()
         }
     }
 

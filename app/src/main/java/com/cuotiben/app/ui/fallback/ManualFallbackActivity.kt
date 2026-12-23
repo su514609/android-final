@@ -23,6 +23,7 @@ class ManualFallbackActivity : AppCompatActivity() {
     private lateinit var binding: ActivityManualFallbackBinding
     private lateinit var imagePath: String
     private var editQuestionId = -1L
+    private var saving = false
     private lateinit var questionTypes: List<String>
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -108,6 +109,7 @@ class ManualFallbackActivity : AppCompatActivity() {
     }
 
     private fun save() {
+        if (saving) return
         val subject = binding.etSubject.text?.toString()?.trim().orEmpty()
         val knowledgePoints = binding.etKnowledgePoints.text?.toString()?.trim().orEmpty()
         if (subject.isBlank() || knowledgePoints.isBlank()) {
@@ -119,11 +121,14 @@ class ManualFallbackActivity : AppCompatActivity() {
         val answer = binding.etAnswer.text?.toString()?.trim().orEmpty()
         val analysis = binding.etAnalysis.text?.toString()?.trim().orEmpty()
         val difficulty = binding.seekbarDifficulty.progress + 1
-        val questionType = questionTypes[binding.spQuestionType.selectedItemPosition]
+        val questionType = questionTypes.getOrNull(binding.spQuestionType.selectedItemPosition)
+            ?: Question.TYPE_CHOICE
 
         if (editQuestionId > 0) {
+            saving = true
             lifecycleScope.launch {
                 val existing = app.questionRepository.getById(editQuestionId) ?: run {
+                    saving = false
                     finish()
                     return@launch
                 }
@@ -144,6 +149,7 @@ class ManualFallbackActivity : AppCompatActivity() {
             return
         }
 
+        saving = true
         val now = System.currentTimeMillis()
         val question = Question(
             imagePath = imagePath,

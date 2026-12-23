@@ -4,6 +4,8 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Matrix
 import android.os.Bundle
+import android.util.Log
+import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.Spinner
 import android.widget.Toast
@@ -41,6 +43,9 @@ class OcrConfirmActivity : AppCompatActivity() {
     private lateinit var binding: ActivityOcrConfirmBinding
     private lateinit var imagePath: String
 
+    /** 识别 / 旋转 / 裁剪 / AI 解析进行中标记：期间禁用按钮，避免重入与图片读写竞争 */
+    private var busy = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityOcrConfirmBinding.inflate(layoutInflater)
@@ -58,9 +63,10 @@ class OcrConfirmActivity : AppCompatActivity() {
         binding.btnRotate.setOnClickListener { rotateImage() }
         binding.btnCropApply.setOnClickListener { applyCropAndRecognize() }
         binding.cropOverlay.onCropChanged = { rect ->
-            binding.btnCropApply.isEnabled = rect != null
+            binding.btnCropApply.isEnabled = !busy && rect != null
         }
         binding.btnConfirmSave.setOnClickListener {
+            if (busy) return@setOnClickListener
             val text = binding.etOcrText.text?.toString()?.trim().orEmpty()
             if (text.isBlank()) {
                 Toast.makeText(this, R.string.ocr_text_required, Toast.LENGTH_SHORT).show()
@@ -71,16 +77,30 @@ class OcrConfirmActivity : AppCompatActivity() {
         runRecognition()
     }
 
+    /** 切换忙碌状态：统一控制进度提示与各操作按钮可用性 */
+    private fun setBusy(value: Boolean) {
+        busy = value
+        binding.progressLayout.visibility = if (value) View.VISIBLE else View.GONE
+        binding.btnReRecognize.isEnabled = !value
+        binding.btnRotate.isEnabled = !value
+        binding.btnConfirmSave.isEnabled = !value
+        binding.btnCropApply.isEnabled = !value && binding.cropOverlay.cropRect != null
+    }
+
     private fun runRecognition() {
+        if (busy) return
         val app = application as App
-        binding.progressLayout.visibility = android.view.View.VISIBLE
+        binding.tvProgressText.setText(R.string.ocr_recognizing)
+        setBusy(true)
         lifecycleScope.launch {
             val text = try {
                 app.ocrRecognizer.recognize(imagePath)
             } catch (e: Exception) {
+                Log.w(TAG, "OCR 识别失败", e)
                 ""
             }
-            binding.progressLayout.visibility = android.view.View.GONE
+            if (isFinishing || isDestroyed) return@launch
+            setBusy(false)
             if (text.isBlank()) {
                 Toast.makeText(this@OcrConfirmActivity, R.string.ocr_failed, Toast.LENGTH_SHORT).show()
             } else {
@@ -91,52 +111,69 @@ class OcrConfirmActivity : AppCompatActivity() {
 
     /** 顺时针旋转 90° 并重新识别，用于拍照方向不对时纠偏 */
     private fun rotateImage() {
-        lifecycleScope.launch(Dispatchers.IO) {
-            val upright = OcrPreprocessor.decodeUpright(imagePath) ?: return@launch
-            val rotated = Bitmap.createBitmap(
-                upright, 0, 0, upright.width, upright.height,
-                Matrix().apply { postRotate(90f) }, true
-            )
-            upright.recycle()
-            ImageStorage.saveBitmap(File(imagePath), rotated)
-            rotated.recycle()
-            withContext(Dispatchers.Main) {
-                binding.cropOverlay.reset()
-                reloadImage()
-                runRecognition()
+        if (busy) return
+        setBusy(true)
+        lifecycleScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                val upright = OcrPreprocessor.decodeUpright(imagePath) ?: return@withContext false
+                val rotated = Bitmap.createBitmap(
+                    upright, 0, 0, upright.width, upright.height,
+                    Matrix().apply { postRotate(90f) }, true
+                )
+                upright.recycle()
+                val ok = runCatching { ImageStorage.saveBitmap(File(imagePath), rotated) }.isSuccess
+                rotated.recycle()
+                ok
             }
+            if (isFinishing || isDestroyed) return@launch
+            if (!saved) {
+                setBusy(false)
+                Toast.makeText(this@OcrConfirmActivity, R.string.ocr_rotate_failed, Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            binding.cropOverlay.reset()
+            reloadImage()
+            setBusy(false)
+            runRecognition()
         }
     }
 
     /** 把裁剪框选区从原图裁出、覆盖原图并重新识别 */
     private fun applyCropAndRecognize() {
+        if (busy) return
         val rect = binding.cropOverlay.cropRect ?: return
         val iv = binding.ivQuestionImage
         if (iv.width <= 0 || iv.height <= 0) return
-        lifecycleScope.launch(Dispatchers.IO) {
-            val upright = OcrPreprocessor.decodeUpright(imagePath) ?: return@launch
-            val scale = minOf(iv.width.toFloat() / upright.width, iv.height.toFloat() / upright.height)
-            val dispW = upright.width * scale
-            val dispH = upright.height * scale
-            val offX = (iv.width - dispW) / 2f
-            val offY = (iv.height - dispH) / 2f
-            val left = ((rect.left - offX) / scale).roundToInt().coerceIn(0, upright.width - 1)
-            val top = ((rect.top - offY) / scale).roundToInt().coerceIn(0, upright.height - 1)
-            val right = ((rect.right - offX) / scale).roundToInt().coerceIn(left + 1, upright.width)
-            val bottom = ((rect.bottom - offY) / scale).roundToInt().coerceIn(top + 1, upright.height)
-            val cropped = runCatching {
-                Bitmap.createBitmap(upright, left, top, right - left, bottom - top)
-            }.getOrNull()
-            upright.recycle()
-            if (cropped != null) {
-                ImageStorage.saveBitmap(File(imagePath), cropped)
-                cropped.recycle()
-                withContext(Dispatchers.Main) {
-                    binding.cropOverlay.reset()
-                    reloadImage()
-                    runRecognition()
-                }
+        setBusy(true)
+        lifecycleScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                val upright = OcrPreprocessor.decodeUpright(imagePath) ?: return@withContext false
+                val scale = minOf(iv.width.toFloat() / upright.width, iv.height.toFloat() / upright.height)
+                val offX = (iv.width - upright.width * scale) / 2f
+                val offY = (iv.height - upright.height * scale) / 2f
+                val left = ((rect.left - offX) / scale).roundToInt().coerceIn(0, upright.width - 1)
+                val top = ((rect.top - offY) / scale).roundToInt().coerceIn(0, upright.height - 1)
+                val right = ((rect.right - offX) / scale).roundToInt().coerceIn(left + 1, upright.width)
+                val bottom = ((rect.bottom - offY) / scale).roundToInt().coerceIn(top + 1, upright.height)
+                val cropped = runCatching {
+                    Bitmap.createBitmap(upright, left, top, right - left, bottom - top)
+                }.getOrNull()
+                upright.recycle()
+                val ok = cropped != null &&
+                    runCatching { ImageStorage.saveBitmap(File(imagePath), cropped) }.isSuccess
+                cropped?.recycle()
+                ok
             }
+            if (isFinishing || isDestroyed) return@launch
+            if (!saved) {
+                setBusy(false)
+                Toast.makeText(this@OcrConfirmActivity, R.string.ocr_crop_failed, Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            binding.cropOverlay.reset()
+            reloadImage()
+            setBusy(false)
+            runRecognition()
         }
     }
 
@@ -148,17 +185,15 @@ class OcrConfirmActivity : AppCompatActivity() {
     }
 
     private fun analyze(ocrText: String) {
+        if (busy) return
         val app = application as App
         binding.tvProgressText.setText(R.string.ai_analyzing)
-        binding.progressLayout.visibility = android.view.View.VISIBLE
-        binding.btnConfirmSave.isEnabled = false
-        binding.btnReRecognize.isEnabled = false
+        setBusy(true)
 
         lifecycleScope.launch {
             val result = app.aiService.analyze(ocrText)
-            binding.progressLayout.visibility = android.view.View.GONE
-            binding.btnConfirmSave.isEnabled = true
-            binding.btnReRecognize.isEnabled = true
+            if (isFinishing || isDestroyed) return@launch
+            setBusy(false)
 
             when (result) {
                 is AiResult.Success -> showResultDialog(result.data)
@@ -271,5 +306,6 @@ class OcrConfirmActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_IMAGE_PATH = "extra_image_path"
+        private const val TAG = "OcrConfirmActivity"
     }
 }

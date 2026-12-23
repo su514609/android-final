@@ -53,8 +53,13 @@ class ReviewActivity : AppCompatActivity() {
     private val firstRatingById = mutableMapOf<Long, Int>()
     private val firstReviewedAtById = mutableMapOf<Long, Long>()
     private val requeueCount = mutableMapOf<Long, Int>()
-    private val lastRatings = mutableMapOf<Long, Int>()
     private val myAnswers = mutableMapOf<Long, String>()
+
+    /** 改评后作废的待重练副本位置（队列不移动下标，导航与进度统计时跳过） */
+    private val cancelledPositions = mutableSetOf<Int>()
+
+    /** 重练副本实际通过（非"不会"）的题目 id，用于总结页的重练通过数 */
+    private val requeuePassedIds = mutableSetOf<Long>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,19 +75,20 @@ class ReviewActivity : AppCompatActivity() {
         binding.btnJudgeFalse.setOnClickListener { answerJudge(false) }
         binding.btnVariant.setOnClickListener { requestVariant() }
         binding.btnPrev.setOnClickListener {
-            if (index > 0) {
-                index--
+            prevActivePos(index)?.let { target ->
+                index = target
                 render()
             }
         }
         binding.btnNext.setOnClickListener {
             if (index !in ratingByPosition) {
                 Toast.makeText(this, R.string.review_rate_required, Toast.LENGTH_SHORT).show()
-            } else if (index >= queue.size - 1) {
-                showSummary()
             } else {
-                index++
-                render()
+                val next = nextActivePos(index)
+                if (next == null) showSummary() else {
+                    index = next
+                    render()
+                }
             }
         }
         binding.btnFinish.setOnClickListener { finish() }
@@ -132,6 +138,14 @@ class ReviewActivity : AppCompatActivity() {
             showSummary()
             return
         }
+        if (index in cancelledPositions) {
+            val fallback = nextActivePos(index) ?: prevActivePos(index)
+            if (fallback == null) {
+                showSummary()
+                return
+            }
+            index = fallback
+        }
         binding.content.visibility = View.VISIBLE
         binding.emptyState.visibility = View.GONE
         binding.summaryState.visibility = View.GONE
@@ -140,7 +154,10 @@ class ReviewActivity : AppCompatActivity() {
         val q = queue[pos]
         val revealed = pos in revealedPositions
         val firstPosition = firstPositionById[q.id] ?: pos
-        binding.tvProgress.text = getString(R.string.review_progress_format, pos + 1, queue.size)
+        val activePositions = activePositions()
+        binding.tvProgress.text = getString(
+            R.string.review_progress_format, activePositions.indexOf(pos) + 1, activePositions.size
+        )
         binding.tvRequeueTag.visibility = if (firstPosition != pos) View.VISIBLE else View.GONE
         binding.tvSubject.text = listOfNotNull(knowledgePoint, q.subject, q.questionType).joinToString(" · ")
         binding.tvQuestionText.text = q.ocrText
@@ -210,11 +227,20 @@ class ReviewActivity : AppCompatActivity() {
     }
 
     private fun updateNavButtons() {
-        binding.btnPrev.isEnabled = index > 0
+        binding.btnPrev.isEnabled = prevActivePos(index) != null
         binding.btnNext.text = getString(
-            if (index >= queue.size - 1) R.string.review_finish else R.string.review_next
+            if (nextActivePos(index) == null) R.string.review_finish else R.string.review_next
         )
     }
+
+    /** 未作废（cancelledPositions 之外）的队列下标 */
+    private fun activePositions(): List<Int> = queue.indices.filter { it !in cancelledPositions }
+
+    private fun nextActivePos(from: Int): Int? =
+        ((from + 1) until queue.size).firstOrNull { it !in cancelledPositions }
+
+    private fun prevActivePos(from: Int): Int? =
+        (from - 1 downTo 0).firstOrNull { it !in cancelledPositions }
 
     private fun revealAnswer() {
         if (index >= queue.size) return
@@ -268,7 +294,6 @@ class ReviewActivity : AppCompatActivity() {
         val previous = ratingByPosition[pos]
         val firstPosition = firstPositionById[q.id] ?: pos
         ratingByPosition[pos] = rating
-        lastRatings[q.id] = rating
         if (firstPosition == pos) {
             val reviewedAt = System.currentTimeMillis()
             val app = application as App
@@ -277,15 +302,69 @@ class ReviewActivity : AppCompatActivity() {
             }
             firstRatingById[q.id] = rating
             firstReviewedAtById[q.id] = reviewedAt
+            if (rating != Sm2Scheduler.RATING_AGAIN && previous == Sm2Scheduler.RATING_AGAIN) {
+                cancelPendingRequeues(q.id, resetCount = true)
+            }
+        } else {
+            // 重练副本只记录是否通过，不改写复习计划
+            if (rating == Sm2Scheduler.RATING_AGAIN) {
+                requeuePassedIds.remove(q.id)
+            } else {
+                requeuePassedIds.add(q.id)
+            }
+            if (rating != Sm2Scheduler.RATING_AGAIN && previous == Sm2Scheduler.RATING_AGAIN) {
+                cancelPendingRequeues(q.id, resetCount = false)
+            }
         }
         if (rating == Sm2Scheduler.RATING_AGAIN && previous != Sm2Scheduler.RATING_AGAIN) {
             val times = (requeueCount[q.id] ?: 0) + 1
             if (times <= MAX_REQUEUE) {
                 requeueCount[q.id] = times
-                queue.add(minOf(pos + 1 + REQUEUE_GAP, queue.size), q)
+                insertRequeueCopy(minOf(pos + 1 + REQUEUE_GAP, queue.size), q)
             }
         }
         render()
+    }
+
+    /**
+     * 在指定下标插入重练副本。队列整体后移，需同步平移所有按位置记录的作答状态，
+     * 避免回看改评后再插入副本时状态错位到其他题目上。
+     */
+    private fun insertRequeueCopy(insertAt: Int, q: Question) {
+        queue.add(insertAt, q)
+
+        fun <T> shiftPositions(map: MutableMap<Int, T>) {
+            val moved = map.filterKeys { it >= insertAt }
+            moved.keys.forEach { map.remove(it) }
+            moved.forEach { (pos, value) -> map[pos + 1] = value }
+        }
+        fun shiftSet(set: MutableSet<Int>) {
+            val moved = set.filter { it >= insertAt }
+            set.removeAll(moved.toSet())
+            set.addAll(moved.map { it + 1 })
+        }
+
+        shiftPositions(ratingByPosition)
+        shiftPositions(judgeChoiceByPosition)
+        shiftSet(revealedPositions)
+        shiftSet(cancelledPositions)
+        firstPositionById.entries
+            .filter { it.value >= insertAt }
+            .forEach { it.setValue(it.value + 1) }
+    }
+
+    /**
+     * 撤销尚未作答的本题重练副本：改评离开「不会」后，之前排入队列的副本不再出现。
+     * resetCount 为 true 表示从首次评分改评，同时清空重练次数与通过标记。
+     */
+    private fun cancelPendingRequeues(questionId: Long, resetCount: Boolean) {
+        for (p in (index + 1) until queue.size) {
+            if (queue[p].id == questionId && p !in ratingByPosition && p !in cancelledPositions) {
+                cancelledPositions.add(p)
+            }
+        }
+        requeuePassedIds.remove(questionId)
+        if (resetCount) requeueCount.remove(questionId)
     }
 
     private fun showSummary() {
@@ -297,9 +376,7 @@ class ReviewActivity : AppCompatActivity() {
         val ratingCounts = IntArray(3)
         firstRated.forEach { (_, rating) -> ratingCounts[ratingIndex(rating)]++ }
         val elapsed = ((System.currentTimeMillis() - startedAt) / 1000).toInt()
-        val requeuedPassed = firstRated.count { (q, _) ->
-            (requeueCount[q.id] ?: 0) > 0 && lastRatings[q.id] != Sm2Scheduler.RATING_AGAIN
-        }
+        val requeuedPassed = firstRated.count { (q, _) -> q.id in requeuePassedIds }
         binding.tvSummaryCount.text = getString(R.string.summary_count_format, firstRated.size, requeuedPassed)
         binding.tvSummaryRating.text = getString(
             R.string.summary_rating_format, ratingCounts[0], ratingCounts[1], ratingCounts[2]

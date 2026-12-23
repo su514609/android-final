@@ -113,11 +113,15 @@ class ListFragment : Fragment() {
         binding.rvQuestionList.visibility = if (state.questions.isEmpty()) View.GONE else View.VISIBLE
     }
 
-    /** 重建下拉选项并保持当前选中值，同时更新对应选项缓存 */
+    /** 仅在候选列表变化时重建下拉选项（避免输入搜索词时反复重建导致弹层闪动），并保持当前选中值 */
     private fun updateSpinner(spinner: Spinner, options: List<String>, selectedValue: String?) {
-        if (spinner === binding.spinnerSubject) subjectOptions = options else knowledgePointOptions = options
-        spinner.adapter = makeAdapter(options)
-        spinner.setSelection(options.indexOf(selectedValue).coerceAtLeast(0))
+        val cached = if (spinner === binding.spinnerSubject) subjectOptions else knowledgePointOptions
+        if (cached != options) {
+            if (spinner === binding.spinnerSubject) subjectOptions = options else knowledgePointOptions = options
+            spinner.adapter = makeAdapter(options)
+        }
+        val target = options.indexOf(selectedValue).coerceAtLeast(0)
+        if (spinner.selectedItemPosition != target) spinner.setSelection(target)
     }
 
     private fun makeAdapter(items: List<String>): ArrayAdapter<String> =

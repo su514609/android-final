@@ -29,6 +29,9 @@ class CameraActivity : AppCompatActivity() {
     private lateinit var binding: ActivityCameraBinding
     private var imageCapture: ImageCapture? = null
 
+    /** 单次拍摄进行中标记，防止连点重复拍照生成多余图片文件 */
+    private var capturing = false
+
     private val cameraPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) {
@@ -98,6 +101,8 @@ class CameraActivity : AppCompatActivity() {
 
     private fun takePhoto() {
         val capture = imageCapture ?: return
+        if (capturing) return
+        capturing = true
         val file = ImageStorage.newImageFile(this)
         val options = ImageCapture.OutputFileOptions.Builder(file).build()
         capture.takePicture(
@@ -105,10 +110,12 @@ class CameraActivity : AppCompatActivity() {
             ContextCompat.getMainExecutor(this),
             object : ImageCapture.OnImageSavedCallback {
                 override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
+                    capturing = false
                     proceedToConfirm(file.absolutePath)
                 }
 
                 override fun onError(exception: ImageCaptureException) {
+                    capturing = false
                     Toast.makeText(this@CameraActivity, R.string.camera_save_failed, Toast.LENGTH_SHORT).show()
                 }
             }

@@ -48,6 +48,8 @@
     <string name="ocr_recognizing">正在识别文字…</string>
     <string name="ocr_failed">识别失败，可手动输入文字或重新识别</string>
     <string name="ocr_text_required">请先输入题目文字</string>
+    <string name="ocr_rotate_failed">图片旋转失败，请重试</string>
+    <string name="ocr_crop_failed">图片裁剪失败，请重新框选</string>
 
     <!-- AI 解析 -->
     <string name="ai_analyzing">AI 解析中…</string>
@@ -186,6 +188,7 @@
     <string name="settings_reminder_canceled">已关闭每日提醒</string>
     <string name="settings_send_test_notification">发送测试通知</string>
     <string name="settings_notify_test_sent">测试通知已发送，请查看通知栏</string>
+    <string name="settings_notify_permission_required">未获得通知权限，请先允许通知后再试</string>
     <string name="settings_background_hint">国产系统（OriginOS / MIUI 等）请在系统设置中允许本应用后台运行或自启动，否则到点提醒可能延迟</string>
     <string name="settings_subject_manage">科目管理</string>
     <string name="settings_add_subject">新增科目</string>
